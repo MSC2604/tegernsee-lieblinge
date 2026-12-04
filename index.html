@@ -1919,12 +1919,14 @@ main#home{max-width:1040px;padding:22px 18px 112px}
 .restaurant-gallery-order button:disabled{opacity:.35;cursor:default}
 .restaurant-photo-gallery{margin:16px 0;padding:14px;background:#fff;border:1px solid var(--line);border-radius:16px}
 .restaurant-photo-gallery h2{margin:0 0 8px;font-size:18px}
-.restaurant-gallery-viewer{display:flex;align-items:center;gap:8px;min-width:0}
-.restaurant-gallery-arrow{flex:0 0 38px;width:38px;height:48px;border:0;border-radius:12px;background:#2d6a56;color:#fff;font-size:30px;line-height:1;cursor:pointer}
-.restaurant-gallery-image-button{display:block;flex:1;min-width:0;padding:0;border:0;background:transparent;cursor:zoom-in}
+.restaurant-gallery-viewer{display:block;min-width:0}
+.restaurant-gallery-image-button{display:block;width:100%;min-width:0;padding:0;border:0;background:transparent;cursor:zoom-in}
 .restaurant-gallery-image-button img{display:block;width:100%;height:clamp(260px,72vw,540px);object-fit:contain;border-radius:12px;background:#f4f2ec}
 .restaurant-gallery-caption{text-align:center;white-space:pre-wrap;margin:10px 4px 0;color:#34483d;font-weight:600}
-.restaurant-gallery-counter{text-align:center;margin-top:6px;color:#718078;font-size:12px}
+.restaurant-gallery-dots{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:7px;margin:12px 0 2px}
+.restaurant-gallery-dot{width:8px;height:8px;min-width:8px;padding:0;border:0;border-radius:50%;background:#cbd6cf;cursor:pointer}
+.restaurant-gallery-dot[aria-current="true"]{background:#2d6a56;transform:scale(1.25)}
+.restaurant-gallery-dot:focus-visible{outline:2px solid #2d6a56;outline-offset:3px}
 .card .icon{position:relative}
 .card .icon .card-gallery-indicator{position:absolute;right:7px;bottom:7px;width:26px;height:26px;border:1px solid rgba(255,255,255,.9);border-radius:7px;background:rgba(28,65,52,.82);color:#fff;display:flex;align-items:center;justify-content:center;line-height:1;box-shadow:0 1px 5px rgba(0,0,0,.22);z-index:2;pointer-events:none}
 .restaurant-gallery-lightbox[hidden]{display:none}
@@ -2617,7 +2619,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{
   >
     🍽️
   </div>
-  <section id="restaurantPhotoGallery" class="restaurant-photo-gallery" hidden aria-label="Weitere Restaurantbilder"><h2>Bildergalerie</h2><div class="restaurant-gallery-viewer"><button type="button" class="restaurant-gallery-arrow" id="restaurantGalleryPrev" aria-label="Vorheriges Bild">‹</button><button type="button" class="restaurant-gallery-image-button" id="restaurantGalleryOpen" aria-label="Bild vergrößern"><img id="restaurantGalleryCurrentImage" alt="Restaurantbild"></button><button type="button" class="restaurant-gallery-arrow" id="restaurantGalleryNext" aria-label="Nächstes Bild">›</button></div><div id="restaurantGalleryCurrentCaption" class="restaurant-gallery-caption"></div><div id="restaurantGalleryCounter" class="restaurant-gallery-counter"></div></section><div id="restaurantGalleryLightbox" class="restaurant-gallery-lightbox" hidden role="dialog" aria-modal="true" aria-label="Bildansicht"><button type="button" class="restaurant-gallery-lightbox-close" id="restaurantGalleryClose" aria-label="Schließen">×</button><button type="button" class="restaurant-gallery-lightbox-arrow" id="restaurantGalleryLightPrev" aria-label="Vorheriges Bild">‹</button><img id="restaurantGalleryLightImage" alt="Vergrößertes Restaurantbild"><button type="button" class="restaurant-gallery-lightbox-arrow" id="restaurantGalleryLightNext" aria-label="Nächstes Bild">›</button><div id="restaurantGalleryLightCaption"></div></div>
+  <section id="restaurantPhotoGallery" class="restaurant-photo-gallery" hidden aria-label="Weitere Restaurantbilder"><h2>Bildergalerie</h2><div class="restaurant-gallery-viewer"><button type="button" class="restaurant-gallery-image-button" id="restaurantGalleryOpen" aria-label="Bild vergrößern"><img id="restaurantGalleryCurrentImage" alt="Restaurantbild"></button></div><div id="restaurantGalleryCurrentCaption" class="restaurant-gallery-caption"></div><div id="restaurantGalleryDots" class="restaurant-gallery-dots" aria-label="Bild auswählen"></div></section><div id="restaurantGalleryLightbox" class="restaurant-gallery-lightbox" hidden role="dialog" aria-modal="true" aria-label="Bildansicht"><button type="button" class="restaurant-gallery-lightbox-close" id="restaurantGalleryClose" aria-label="Schließen">×</button><button type="button" class="restaurant-gallery-lightbox-arrow" id="restaurantGalleryLightPrev" aria-label="Vorheriges Bild">‹</button><img id="restaurantGalleryLightImage" alt="Vergrößertes Restaurantbild"><button type="button" class="restaurant-gallery-lightbox-arrow" id="restaurantGalleryLightNext" aria-label="Nächstes Bild">›</button><div id="restaurantGalleryLightCaption"></div></div>
 
 
   <h1 id="dname"></h1>
@@ -8061,10 +8063,21 @@ function showRestaurantPhotoGalleryImage(){
   const url=new URL(item.url,API_URL).toString();
   const image=document.getElementById("restaurantGalleryCurrentImage");
   const caption=document.getElementById("restaurantGalleryCurrentCaption");
-  const counter=document.getElementById("restaurantGalleryCounter");
   if(image){image.src=url;image.alt="Restaurantbild "+(restaurantPhotoGalleryIndex+1);}
   if(caption)caption.textContent=item.caption||"";
-  if(counter)counter.textContent=(restaurantPhotoGalleryIndex+1)+" / "+restaurantPhotoGalleryItems.length;
+  const dots=document.getElementById("restaurantGalleryDots");
+  if(dots){
+    dots.replaceChildren();
+    restaurantPhotoGalleryItems.forEach((galleryItem,index)=>{
+      const dot=document.createElement("button");
+      dot.type="button";dot.className="restaurant-gallery-dot";
+      dot.setAttribute("aria-label","Bild "+(index+1)+" anzeigen");
+      dot.setAttribute("aria-current",index===restaurantPhotoGalleryIndex?"true":"false");
+      dot.addEventListener("click",()=>{restaurantPhotoGalleryIndex=index;showRestaurantPhotoGalleryImage();});
+      dots.appendChild(dot);
+    });
+    dots.hidden=restaurantPhotoGalleryItems.length<2;
+  }
   const lightImage=document.getElementById("restaurantGalleryLightImage");
   const lightCaption=document.getElementById("restaurantGalleryLightCaption");
   if(lightImage)lightImage.src=url;
@@ -8091,8 +8104,6 @@ function closeRestaurantGalleryLightbox(){const box=document.getElementById("res
     event.preventDefault();event.stopPropagation();
     openTileRestaurantGallery(restaurantId);
   },true);
-  bind("restaurantGalleryPrev",()=>moveRestaurantPhotoGallery(-1));
-  bind("restaurantGalleryNext",()=>moveRestaurantPhotoGallery(1));
   bind("restaurantGalleryLightPrev",()=>moveRestaurantPhotoGallery(-1));
   bind("restaurantGalleryLightNext",()=>moveRestaurantPhotoGallery(1));
   bind("restaurantGalleryOpen",openRestaurantGalleryLightbox);
