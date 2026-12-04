@@ -7963,7 +7963,11 @@ if (toggleTavilyUsage && tavilyUsageCard) {
  }
  async function load(skipCache=false){
   // Den Serverabruf sofort starten; parallel das zuletzt bekannte Bild lokal lesen.
-  const networkPromise=fetch(API_URL+"?action=titleImage&_="+Date.now(),{cache:"no-store"});
+  // Ein nicht antwortender Bildserver darf den Startbildbereich nicht unbegrenzt blockieren.
+  const controller=new AbortController();
+  const requestTimeout=window.setTimeout(()=>controller.abort(),15000);
+  const networkPromise=fetch(API_URL+"?action=titleImage&_="+Date.now(),{cache:"no-store",signal:controller.signal})
+   .then(response=>({response}),error=>({error}));
   if(!skipCache&&!objectUrl){
    try{
     const cached=await readCachedBlob();
@@ -7971,7 +7975,9 @@ if (toggleTavilyUsage && tavilyUsageCard) {
    }catch(e){console.info("Lokaler Titelbild-Cache nicht verfügbar:",e);}
   }
   try{
-   const r=await networkPromise;
+   const result=await networkPromise;
+   if(result.error)throw result.error;
+   const r=result.response;
    if(r.status===404){
     if(!objectUrl){try{const old=localStorage.getItem("tegernseeWelcomeHeroImage");if(old)apply(old);}catch(_){}}
     return;
@@ -7982,6 +7988,7 @@ if (toggleTavilyUsage && tavilyUsageCard) {
    setBlob(blob);
    try{await saveCachedBlob(blob);}catch(e){console.info("Titelbild konnte nicht zwischengespeichert werden:",e);}
   }catch(e){console.warn("Titelbild:",e);}
+  finally{window.clearTimeout(requestTimeout);}
  }
  function base64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onerror=()=>reject(Error("Bild konnte nicht gelesen werden."));reader.onload=()=>{const bytes=new Uint8Array(reader.result);let bin="";for(let i=0;i<bytes.length;i+=32768)bin+=String.fromCharCode(...bytes.subarray(i,Math.min(i+32768,bytes.length)));resolve(btoa(bin));};reader.readAsArrayBuffer(blob);});}
  async function compress(file){
