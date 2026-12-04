@@ -4504,6 +4504,7 @@ function reserveTable(
 const tileCardCache = new Map();
 const tileCardPending = new Map();
 let tileCardObserver = null;
+let tileCardBulkPending = null;
 
 function loadTileCardLinks(list){
   // Kartenmetadaten für die Liste gebündelt laden: eine Datenbankabfrage
@@ -4517,14 +4518,19 @@ function loadTileCardLinks(list){
   (async()=>{
     if(missingIds.length){
       try{
-        const response = await fetch(API_URL + "?action=cardsBulk&ids=" + encodeURIComponent(JSON.stringify(missingIds)), {
-          cache:"no-store",
-          headers:{"Accept":"application/json"}
-        });
-        const data = await response.json();
-        if(!response.ok) throw new Error(data.error || "Karteninformationen konnten nicht gebündelt geladen werden.");
-        const cardsByRestaurant = data.cardsByRestaurant || {};
-        missingIds.forEach(id => tileCardCache.set(id, cardsByRestaurant[id] || {}));
+        if(!tileCardBulkPending){
+          tileCardBulkPending = (async()=>{
+            const response = await fetch(API_URL + "?action=cardsBulk&ids=" + encodeURIComponent(JSON.stringify(missingIds)), {
+              cache:"no-store",
+              headers:{"Accept":"application/json"}
+            });
+            const data = await response.json();
+            if(!response.ok) throw new Error(data.error || "Karteninformationen konnten nicht gebündelt geladen werden.");
+            const cardsByRestaurant = data.cardsByRestaurant || {};
+            missingIds.forEach(id => tileCardCache.set(id, cardsByRestaurant[id] || {}));
+          })().finally(()=>{tileCardBulkPending=null;});
+        }
+        await tileCardBulkPending;
       }catch(error){
         console.warn("Gebündeltes Laden der Karteninformationen fehlgeschlagen; Einzelabruf wird verwendet.",error);
         // Rückfall auf die bisherige, sichtbarkeitsgesteuerte Einzelabfrage.
