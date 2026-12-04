@@ -8059,6 +8059,7 @@ function galleryApiUrl(params){
 }
 let restaurantPhotoGalleryItems=[];
 let restaurantPhotoGalleryIndex=0;
+let restaurantPhotoGalleryRequestId=0;
 function showRestaurantPhotoGalleryImage(){
   const item=restaurantPhotoGalleryItems[restaurantPhotoGalleryIndex];if(!item)return;
   const url=new URL(item.url,API_URL).toString();
@@ -8172,15 +8173,23 @@ async function openTileRestaurantGallery(restaurantId){
 async function loadRestaurantPhotoGallery(restaurantId){
   const section=document.getElementById("restaurantPhotoGallery");
   if(!section)return;
+  const requestId=++restaurantPhotoGalleryRequestId;
+  const requestedRestaurantId=String(restaurantId);
   section.hidden=true;restaurantPhotoGalleryItems=[];
   try{
-    const response=await fetch(galleryApiUrl({action:"gallery",restaurantId}));
+    const response=await fetch(galleryApiUrl({action:"gallery",restaurantId:requestedRestaurantId}));
     if(!response.ok)return;
     const images=await response.json();
+    // Ein verspäteter Abruf darf niemals die Galerie eines inzwischen
+    // geöffneten anderen Restaurants überschreiben.
+    if(requestId!==restaurantPhotoGalleryRequestId)return;
+    if(!currentPlace||String(currentPlace.id)!==requestedRestaurantId)return;
     if(!Array.isArray(images)||!images.length)return;
     restaurantPhotoGalleryItems=images;restaurantPhotoGalleryIndex=0;
     showRestaurantPhotoGalleryImage();section.hidden=false;
-  }catch(error){console.warn("Restaurantgalerie konnte nicht geladen werden",error);}
+  }catch(error){
+    if(requestId===restaurantPhotoGalleryRequestId)console.warn("Restaurantgalerie konnte nicht geladen werden",error);
+  }
 }
 async function loadRestaurantGallery(restaurantId){
   const target=document.getElementById("restaurantGalleryExisting"),status=document.getElementById("restaurantGalleryStatus");
