@@ -4352,6 +4352,8 @@ function imageHtml(
       src="${escapeAttr(image)}"
       alt=""
       loading="lazy"
+      decoding="async"
+      fetchpriority="low"
       onerror="this.style.display='none'"
     >
   `;
@@ -4982,6 +4984,8 @@ function openDetail(
         alt="${escapeAttr(
           currentPlace.name
         )}"
+        decoding="async"
+        fetchpriority="high"
         onerror="this.parentElement.innerHTML='🍽️'"
       >
 
