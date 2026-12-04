@@ -1702,6 +1702,34 @@ console.log("Tavily usage account:", {
           });
         }
 
+        if (action === "restaurantImage") {
+          const restaurantId = (url.searchParams.get("id") || "").trim();
+          if (!restaurantId) return new Response("Bild-ID fehlt.", {status:400,headers:corsHeaders});
+          const result = await turso(
+            "SELECT bild FROM restaurants WHERE CAST(id AS TEXT) = ?",
+            [textArg(restaurantId)],
+            true
+          );
+          const rawImage = String(rowValue(result?.results?.[0]?.response?.result?.rows?.[0]?.[0]) || "");
+          const match = rawImage.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
+          if (!match) return new Response("Bild nicht gefunden.", {status:404,headers:corsHeaders});
+          let bytes;
+          try {
+            const binary = atob(match[2].replace(/\s/g, ""));
+            bytes = new Uint8Array(binary.length);
+            for (let i=0;i<binary.length;i++) bytes[i]=binary.charCodeAt(i);
+          } catch {
+            return new Response("Bilddatei kann nicht gelesen werden.", {status:500,headers:corsHeaders});
+          }
+          return new Response(bytes, {status:200,headers:{
+            ...corsHeaders,
+            "Content-Type":match[1].toLowerCase(),
+            "Content-Length":String(bytes.length),
+            "Cache-Control":"no-store",
+            "X-Content-Type-Options":"nosniff"
+          }});
+        }
+
         if (action === "galleryCounts") {
           const result = await turso("SELECT restaurant_id, COUNT(*) FROM restaurant_gallery_images GROUP BY restaurant_id", [], true);
           const rows = result?.results?.[0]?.response?.result?.rows || [];
@@ -1847,7 +1875,7 @@ console.log("Tavily usage account:", {
         const result = await turso(
           `SELECT
             id, name, ort, kategorie, adresse, telefon, website, externer_eintrag,
-            email, oeffnungszeiten, ruhetag, betriebsferien_start, betriebsferien_ende, notizen, bild, reservierung, zahlungsarten, zahlungsarten_status
+            email, oeffnungszeiten, ruhetag, betriebsferien_start, betriebsferien_ende, notizen, reservierung, zahlungsarten, zahlungsarten_status
           FROM restaurants
           ORDER BY name COLLATE NOCASE`,
           [],
@@ -1871,15 +1899,14 @@ console.log("Tavily usage account:", {
           betriebsferien_start: rowValue(row[11]),
           betriebsferien_ende: rowValue(row[12]),
           notizen: rowValue(row[13]),
-          bild: rowValue(row[14]),
-          reservierung: rowValue(row[15]),
+          reservierung: rowValue(row[14]),
           zahlungsarten: (() => {
             try {
-              const value = JSON.parse(String(rowValue(row[16]) || "[]"));
+              const value = JSON.parse(String(rowValue(row[15]) || "[]"));
               return Array.isArray(value) ? value.filter(item => ["girocard", "debitkarte", "kreditkarte"].includes(item)) : [];
             } catch { return []; }
           })(),
-          zahlungsarten_status: ["confirmed","clarification"].includes(String(rowValue(row[17]) || "")) ? String(rowValue(row[17])) : ""
+          zahlungsarten_status: ["confirmed","clarification"].includes(String(rowValue(row[16]) || "")) ? String(rowValue(row[16])) : ""
         })));
       }
 
