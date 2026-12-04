@@ -1711,8 +1711,9 @@ console.log("Tavily usage account:", {
             true
           );
           const rawImage = String(rowValue(result?.results?.[0]?.response?.result?.rows?.[0]?.[0]) || "");
+          if (!rawImage) return new Response("Für dieses Restaurant ist kein Bild gespeichert.", {status:404,headers:corsHeaders});
           const match = rawImage.match(/^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
-          if (!match) return new Response("Bild nicht gefunden.", {status:404,headers:corsHeaders});
+          if (!match) return new Response("Das gespeicherte Restaurantbild hat ein ungültiges Format.", {status:500,headers:corsHeaders});
           let bytes;
           try {
             const binary = atob(match[2].replace(/\s/g, ""));
@@ -1875,7 +1876,8 @@ console.log("Tavily usage account:", {
         const result = await turso(
           `SELECT
             id, name, ort, kategorie, adresse, telefon, website, externer_eintrag,
-            email, oeffnungszeiten, ruhetag, betriebsferien_start, betriebsferien_ende, notizen, reservierung, zahlungsarten, zahlungsarten_status
+            email, oeffnungszeiten, ruhetag, betriebsferien_start, betriebsferien_ende, notizen, reservierung, zahlungsarten, zahlungsarten_status,
+            CASE WHEN bild IS NOT NULL AND TRIM(CAST(bild AS TEXT)) <> '' THEN 1 ELSE 0 END AS bild_vorhanden
           FROM restaurants
           ORDER BY name COLLATE NOCASE`,
           [],
@@ -1906,7 +1908,8 @@ console.log("Tavily usage account:", {
               return Array.isArray(value) ? value.filter(item => ["girocard", "debitkarte", "kreditkarte"].includes(item)) : [];
             } catch { return []; }
           })(),
-          zahlungsarten_status: ["confirmed","clarification"].includes(String(rowValue(row[16]) || "")) ? String(rowValue(row[16])) : ""
+          zahlungsarten_status: ["confirmed","clarification"].includes(String(rowValue(row[16]) || "")) ? String(rowValue(row[16])) : "",
+          bild_vorhanden: Number(rowValue(row[17]) || 0) === 1
         })));
       }
 
