@@ -11,6 +11,7 @@ on:
       - "worker/restaurant-card-fetch.mjs"
       - "worker/restaurant-card-fetch.test.mjs"
       - "worker.js"
+      - "index.html"
       - ".github/workflows/monitor-tests.yml"
   pull_request:
     paths:
@@ -19,6 +20,7 @@ on:
       - "worker/restaurant-card-fetch.mjs"
       - "worker/restaurant-card-fetch.test.mjs"
       - "worker.js"
+      - "index.html"
       - ".github/workflows/monitor-tests.yml"
   workflow_dispatch:
 
@@ -35,6 +37,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check frontend JavaScript syntax
+        run: |
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const vm = require("node:vm");
+          const html = fs.readFileSync("index.html", "utf8");
+          const scripts = [...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script\\s*>/gi)];
+          if (scripts.length === 0) throw new Error("No inline JavaScript found in index.html");
+          scripts.forEach((match, index) => {
+            new vm.Script(match[1], { filename: `index.html:inline-script-${index + 1}` });
+          });
+          console.log(`Checked ${scripts.length} inline script(s) in index.html.`);
+          NODE
       - name: Check worker syntax
         run: node --check worker.js
       - name: Check extraction module syntax
