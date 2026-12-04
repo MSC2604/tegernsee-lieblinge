@@ -3536,9 +3536,9 @@ async function performLoadData(){
     // nicht unbegrenzt blockieren.
     const controller = new AbortController();
     const requestTimeout = window.setTimeout(() => controller.abort(), 20000);
-    let response;
+    let data;
     try{
-      response = await fetch(
+      const response = await fetch(
         API_URL + "?t=" + Date.now(),
         {
           method:"GET",
@@ -3547,21 +3547,19 @@ async function performLoadData(){
           signal:controller.signal
         }
       );
+
+      if(!response.ok){
+        throw new Error(
+          "HTTP " +
+          response.status
+        );
+      }
+
+      // Zeitlimit gilt auch für das vollständige Einlesen des JSON-Bodys.
+      data = await response.json();
     }finally{
       window.clearTimeout(requestTimeout);
     }
-
-    if(!response.ok){
-
-      throw new Error(
-        "HTTP " +
-        response.status
-      );
-
-    }
-
-    const data =
-      await response.json();
 
     if(!Array.isArray(data)){
 
