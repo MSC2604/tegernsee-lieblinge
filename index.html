@@ -4900,8 +4900,12 @@ function openDetail(
   // Den Ausgangsbereich nur beim ersten Öffnen merken; erneutes Rendern
   // derselben Detailansicht (z. B. nach dem Speichern) darf ihn nicht verlieren.
   if(!currentPlace){
+    const incompleteView = document.getElementById("incompleteView");
+    // style.display enthält nur Inline-Angaben. Bei display:none aus dem
+    // Stylesheet ist der Wert leer und darf nicht als sichtbare Ansicht gelten.
     detailReturnToIncomplete =
-      document.getElementById("incompleteView").style.display !== "none";
+      Boolean(incompleteView) &&
+      window.getComputedStyle(incompleteView).display !== "none";
   }
 
   document.getElementById("incompleteView").style.display = "none";
