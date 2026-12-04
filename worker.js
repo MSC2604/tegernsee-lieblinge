@@ -1801,6 +1801,49 @@ console.log("Tavily usage account:", {
           return new Response(bytes,{status:200,headers:{...corsHeaders,"Content-Type":mimeType,"Content-Length":String(bytes.length),"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
         }
 
+        if (action === "cardsBulk") {
+          let restaurantIds = [];
+          try {
+            const parsed = JSON.parse(url.searchParams.get("ids") || "[]");
+            if (Array.isArray(parsed)) restaurantIds = [...new Set(parsed.map(value => String(value || "").trim()).filter(Boolean))].slice(0, 100);
+          } catch {}
+          if (!restaurantIds.length) return json({ error: "Keine gültigen Restaurant-IDs übergeben." }, 400);
+          const placeholders = restaurantIds.map(() => "?").join(", ");
+          const result = await turso(
+            `SELECT c.restaurant_id, c.kind, c.url, q.checked_at, q.changed_at, q.status, q.detail, q.url, f.filename, f.mime_type
+             FROM restaurant_cards c
+             LEFT JOIN restaurant_card_checks q ON q.restaurant_id = c.restaurant_id AND q.kind = c.kind
+             LEFT JOIN restaurant_card_files f ON f.restaurant_id = c.restaurant_id AND f.kind = c.kind
+             WHERE c.restaurant_id IN (${placeholders})`,
+            restaurantIds.map(textArg), true
+          );
+          const rows = result?.results?.[0]?.response?.result?.rows || [];
+          const cardsByRestaurant = {};
+          for (const row of rows) {
+            const restaurantId = String(rowValue(row[0]) || "");
+            const kind = String(rowValue(row[1]) || "");
+            if (!restaurantIds.includes(restaurantId) || !["speisekarte", "getraenkekarte", "dessertkarte", "brotzeitkarte", "saisonkarte"].includes(kind)) continue;
+            const cardUrl = rowValue(row[2]) || "";
+            const checkedUrl = rowValue(row[7]) || "";
+            const rawFilename = rowValue(row[8]);
+            const filename = typeof rawFilename === "string" ? rawFilename.trim() : "";
+            const mimeTypeValue = rowValue(row[9]);
+            const mimeType = typeof mimeTypeValue === "string" ? mimeTypeValue.trim() : "";
+            if (!cardsByRestaurant[restaurantId]) cardsByRestaurant[restaurantId] = {};
+            cardsByRestaurant[restaurantId][kind] = {
+              url: cardUrl,
+              checkedAt: checkedUrl === cardUrl ? (rowValue(row[3]) || "") : "",
+              changedAt: checkedUrl === cardUrl ? (rowValue(row[4]) || "") : "",
+              checkStatus: checkedUrl === cardUrl ? (rowValue(row[5]) || "") : "",
+              checkDetail: checkedUrl === cardUrl ? (rowValue(row[6]) || "") : "",
+              fileAvailable: filename.length > 0 && mimeType === "application/pdf",
+              filename,
+              mimeType
+            };
+          }
+          return json({ cardsByRestaurant });
+        }
+
         if (action === "cards") {
           const restaurantId = (url.searchParams.get("restaurantId") || "").trim();
           if (!restaurantId) return json({ error: "Restaurant-ID fehlt." }, 400);
