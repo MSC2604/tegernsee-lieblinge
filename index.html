@@ -4852,11 +4852,23 @@ function openDetail(
 
   // Eigenen Verlaufseintrag anlegen, damit die Handy-Rückwärtstaste
   // aus den Restaurantdetails zurück zur Liste führt.
-  history.pushState(
-    {...(history.state || {}), tegernseeRestaurantDetail: true},
-    "",
-    "#restaurant-" + encodeURIComponent(String(id))
-  );
+  const currentHistoryState = history.state || {};
+  const sameDetailHistoryEntry =
+    currentHistoryState.tegernseeRestaurantDetail &&
+    (
+      !currentHistoryState.restaurantId ||
+      String(currentHistoryState.restaurantId) === String(id)
+    );
+
+  // Beim erneuten Öffnen derselben Detailansicht (z. B. nach dem Speichern)
+  // keinen zweiten Verlaufseintrag anlegen. Sonst müsste man mehrfach zurücktippen.
+  if(!sameDetailHistoryEntry){
+    history.pushState(
+      {...currentHistoryState, tegernseeRestaurantDetail: true, restaurantId: String(id)},
+      "",
+      "#restaurant-" + encodeURIComponent(String(id))
+    );
+  }
 
   document.getElementById(
     "home"
