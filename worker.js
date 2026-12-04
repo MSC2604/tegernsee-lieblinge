@@ -1726,7 +1726,7 @@ console.log("Tavily usage account:", {
             ...corsHeaders,
             "Content-Type":match[1].toLowerCase(),
             "Content-Length":String(bytes.length),
-            "Cache-Control":"no-store",
+            "Cache-Control":"public, max-age=60, stale-while-revalidate=300",
             "X-Content-Type-Options":"nosniff"
           }});
         }
