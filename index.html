@@ -4525,11 +4525,20 @@ function loadTileCardLinks(list){
           }else{
             const batchIds = pendingIds;
             const request = (async()=>{
-              const response = await fetch(API_URL + "?action=cardsBulk&ids=" + encodeURIComponent(JSON.stringify(batchIds)), {
-                cache:"no-store",
-                headers:{"Accept":"application/json"}
-              });
-              const data = await response.json();
+              const controller = new AbortController();
+              const requestTimeout = window.setTimeout(() => controller.abort(), 15000);
+              let response;
+              let data;
+              try{
+                response = await fetch(API_URL + "?action=cardsBulk&ids=" + encodeURIComponent(JSON.stringify(batchIds)), {
+                  cache:"no-store",
+                  headers:{"Accept":"application/json"},
+                  signal:controller.signal
+                });
+                data = await response.json();
+              }finally{
+                window.clearTimeout(requestTimeout);
+              }
               if(!response.ok) throw new Error(data.error || "Karteninformationen konnten nicht gebündelt geladen werden.");
               const cardsByRestaurant = data.cardsByRestaurant || {};
               batchIds.forEach(id => tileCardCache.set(id, cardsByRestaurant[id] || {}));
@@ -4622,8 +4631,19 @@ async function loadOneTileCardLink(place){
 
   const request = (async()=>{
     try{
-      const response = await fetch(API_URL + "?action=cards&restaurantId=" + encodeURIComponent(id) + "&t=" + Date.now(), {cache:"no-store"});
-      const data = await response.json();
+      const controller = new AbortController();
+      const requestTimeout = window.setTimeout(() => controller.abort(), 15000);
+      let response;
+      let data;
+      try{
+        response = await fetch(API_URL + "?action=cards&restaurantId=" + encodeURIComponent(id) + "&t=" + Date.now(), {
+          cache:"no-store",
+          signal:controller.signal
+        });
+        data = await response.json();
+      }finally{
+        window.clearTimeout(requestTimeout);
+      }
       if(!response.ok) throw new Error(data.error || "Kartenlinks konnten nicht geladen werden.");
       const cards = data.cards || {};
       tileCardCache.set(id, cards);
@@ -4665,6 +4685,13 @@ function render(){
   if(restaurantCount) restaurantCount.textContent = list.length;
 
   if(!list.length){
+
+    // Bei leerem Such-/Filterergebnis keine Beobachter auf entfernten
+    // Kachelelementen zurücklassen.
+    if(tileCardObserver){
+      tileCardObserver.disconnect();
+      tileCardObserver = null;
+    }
 
     cards.innerHTML =
       `<div class="empty">
