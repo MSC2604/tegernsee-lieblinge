@@ -5113,11 +5113,25 @@ function openDetail(
 
 function showHome(fromPhoneBack = false){
 
-  // Bei normalem Zurück-Button den Verlauf zurückgehen lassen.
-  // Bei der Handy-Rückwärtstaste kommt die Ansicht bereits aus popstate.
+  // Die Zurück-Navigation darf nicht davon abhängen, dass ein asynchrones
+  // popstate-Ereignis die Detailansicht schließt. Beim Antippen des App-
+  // Zurück-Buttons wird die Ansicht deshalb sofort umgeschaltet und der
+  // aktuelle Verlaufseintrag anschließend auf die normale App-Ansicht gesetzt.
+  // Bei der Android-Rückwärtstaste ist der Detail-Eintrag bereits verlassen;
+  // dann bleibt der vorhandene Zielzustand unverändert.
   if(!fromPhoneBack && currentPlace && history.state && history.state.tegernseeRestaurantDetail){
-    history.back();
-    return;
+    try{
+      const homeState = {...history.state};
+      delete homeState.tegernseeRestaurantDetail;
+      delete homeState.restaurantId;
+      history.replaceState(
+        homeState,
+        "",
+        window.location.pathname + window.location.search
+      );
+    }catch(error){
+      console.warn("App-Verlauf konnte beim Zurückkehren nicht bereinigt werden.", error);
+    }
   }
 
   if(detailReturnToMap){
