@@ -3018,7 +3018,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{
         </button>
 
         <div class="localimagehint">
-          Das Bild wird auf diesem Handy für dieses Restaurant gespeichert.
+          Das Bild wird zentral gespeichert und auf allen Geräten angezeigt.
         </div>
 
         <div
@@ -8384,22 +8384,47 @@ function previewRestaurantGalleryFiles(input){
   input.value="";
 }
 async function uploadRestaurantGalleryFiles(){
-  if(!editId||!pendingRestaurantGalleryFiles.length)return;
+  const restaurantId=String(editId||"");
+  if(!restaurantId||!pendingRestaurantGalleryFiles.length)return;
   const password=await askAdminPassword("Bitte Admin-Passwort zum Speichern der Galeriebilder eingeben.");
   if(password===null||!password)return;
+  if(String(editId||"")!==restaurantId)return;
   const button=document.getElementById("uploadRestaurantGalleryButton"),status=document.getElementById("restaurantGalleryStatus");
-  button.disabled=true;status.textContent="Bilder werden zentral gespeichert …";
+  button.disabled=true;
+  const total=pendingRestaurantGalleryFiles.length;
+  let uploaded=0;
+  status.textContent="0 von "+total+" Bildern gespeichert …";
   try{
-    for(const file of pendingRestaurantGalleryFiles){
-      const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+password},body:JSON.stringify({action:"uploadGalleryImage",restaurantId:editId,filename:file.filename,base64:file.base64,caption:file.caption})});
+    // Immer das erste noch offene Bild senden und erst nach bestätigter Speicherung
+    // entfernen. Bei einem Teilfehler enthält die Liste dadurch nur Restdateien;
+    // ein erneuter Versuch lädt bereits gespeicherte Bilder nicht doppelt hoch.
+    while(pendingRestaurantGalleryFiles.length){
+      if(String(editId||"")!==restaurantId)throw new Error("Die Restaurantbearbeitung wurde gewechselt. Bitte das ursprüngliche Restaurant erneut öffnen.");
+      const file=pendingRestaurantGalleryFiles[0];
+      const response=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+password},body:JSON.stringify({action:"uploadGalleryImage",restaurantId,filename:file.filename,base64:file.base64,caption:file.caption})});
       const result=await response.json();if(!response.ok||!result.success||!result.verified)throw new Error(result.error||"Ein Bild wurde nicht bestätigt.");
+      pendingRestaurantGalleryFiles.shift();
+      uploaded++;
+      status.textContent=uploaded+" von "+total+" Bildern gespeichert …";
     }
-    pendingRestaurantGalleryFiles=[];document.getElementById("restaurantGalleryPending").innerHTML="";button.style.display="none";
+    document.getElementById("restaurantGalleryPending").replaceChildren();button.style.display="none";
     invalidateRestaurantGalleryCounts();
-    await loadRestaurantGallery(editId);status.textContent="Alle ausgewählten Bilder wurden gespeichert und überprüft.";
-    if(currentPlace)loadRestaurantPhotoGallery(currentPlace.id);
-  }catch(error){status.textContent="Upload nicht vollständig: "+(error.message||"Fehler");}
-  finally{button.disabled=false;}
+    await loadRestaurantGallery(restaurantId);
+    status.textContent="Alle "+uploaded+" ausgewählten Bilder wurden gespeichert und überprüft.";
+    if(currentPlace&&String(currentPlace.id)===restaurantId)loadRestaurantPhotoGallery(restaurantId);
+  }catch(error){
+    invalidateRestaurantGalleryCounts();
+    await loadRestaurantGallery(restaurantId);
+    status.textContent=(uploaded?"Teilweise gespeichert: "+uploaded+" Bilder bestätigt. ":"")+
+      "Upload nicht vollständig: "+(error.message||"Fehler")+
+      (pendingRestaurantGalleryFiles.length?" Noch "+pendingRestaurantGalleryFiles.length+" Bild(er) offen. Du kannst den Upload erneut starten.":"");
+    button.style.display=pendingRestaurantGalleryFiles.length?"block":"none";
+    if(currentPlace&&String(currentPlace.id)===restaurantId)loadRestaurantPhotoGallery(restaurantId);
+  }finally{
+    button.disabled=false;
+    if(pendingRestaurantGalleryFiles.length)button.textContent="Verbleibende "+pendingRestaurantGalleryFiles.length+" Bilder speichern";
+    else button.textContent="Ausgewählte Bilder speichern";
+  }
 }
 async function deleteRestaurantGalleryImage(imageId){
   if(!editId||!confirm("Dieses Galeriebild wirklich entfernen?"))return;
