@@ -3221,6 +3221,7 @@ let currentPlace =
 // Merkt sich die Listenposition, damit die passende Kachel nach Details wieder sichtbar ist.
 let detailReturnScrollY = 0;
 let detailReturnToMap = false;
+let detailReturnToIncomplete = false;
 
 let editId =
   null;
@@ -4836,6 +4837,13 @@ function openDetail(
     document.body.scrollTop || 0
   );
 
+  // Den Ausgangsbereich nur beim ersten Öffnen merken; erneutes Rendern
+  // derselben Detailansicht (z. B. nach dem Speichern) darf ihn nicht verlieren.
+  if(!currentPlace){
+    detailReturnToIncomplete =
+      document.getElementById("incompleteView").style.display !== "none";
+  }
+
   document.getElementById("incompleteView").style.display = "none";
 
   currentPlace =
@@ -5060,11 +5068,24 @@ function showHome(fromPhoneBack = false){
     document.getElementById("mapView").style.display = "block";
     currentPlace = null;
     detailReturnToMap = false;
+    detailReturnToIncomplete = false;
     window.scrollTo({top:0,behavior:"auto"});
     requestAnimationFrame(() => {
       if(restaurantMap) restaurantMap.invalidateSize();
       updateMapLabels();
     });
+    return;
+  }
+
+  if(detailReturnToIncomplete){
+    document.getElementById("detail").style.display = "none";
+    document.getElementById("home").style.display = "none";
+    document.getElementById("homeHeader").style.display = "none";
+    document.getElementById("mapView").style.display = "none";
+    document.getElementById("incompleteView").style.display = "block";
+    currentPlace = null;
+    detailReturnToIncomplete = false;
+    window.scrollTo({top:0,behavior:"auto"});
     return;
   }
 
