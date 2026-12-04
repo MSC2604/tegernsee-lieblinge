@@ -4518,19 +4518,33 @@ function loadTileCardLinks(list){
   (async()=>{
     if(missingIds.length){
       try{
-        if(!tileCardBulkPending){
-          tileCardBulkPending = (async()=>{
-            const response = await fetch(API_URL + "?action=cardsBulk&ids=" + encodeURIComponent(JSON.stringify(missingIds)), {
-              cache:"no-store",
-              headers:{"Accept":"application/json"}
-            });
-            const data = await response.json();
-            if(!response.ok) throw new Error(data.error || "Karteninformationen konnten nicht gebündelt geladen werden.");
-            const cardsByRestaurant = data.cardsByRestaurant || {};
-            missingIds.forEach(id => tileCardCache.set(id, cardsByRestaurant[id] || {}));
-          })().finally(()=>{tileCardBulkPending=null;});
+        // Bereits laufende Sammelabfragen zuerst abwarten. Danach nur die IDs
+        // nachladen, die durch einen zwischenzeitlichen Filterwechsel noch fehlen.
+        let pendingIds = missingIds.filter(id => !tileCardCache.has(id));
+        while(pendingIds.length){
+          if(tileCardBulkPending){
+            await tileCardBulkPending;
+          }else{
+            const batchIds = pendingIds;
+            const request = (async()=>{
+              const response = await fetch(API_URL + "?action=cardsBulk&ids=" + encodeURIComponent(JSON.stringify(batchIds)), {
+                cache:"no-store",
+                headers:{"Accept":"application/json"}
+              });
+              const data = await response.json();
+              if(!response.ok) throw new Error(data.error || "Karteninformationen konnten nicht gebündelt geladen werden.");
+              const cardsByRestaurant = data.cardsByRestaurant || {};
+              batchIds.forEach(id => tileCardCache.set(id, cardsByRestaurant[id] || {}));
+            })();
+            tileCardBulkPending = request;
+            try{
+              await request;
+            }finally{
+              if(tileCardBulkPending === request) tileCardBulkPending = null;
+            }
+          }
+          pendingIds = missingIds.filter(id => !tileCardCache.has(id));
         }
-        await tileCardBulkPending;
       }catch(error){
         console.warn("Gebündeltes Laden der Karteninformationen fehlgeschlagen; Einzelabruf wird verwendet.",error);
         // Rückfall auf die bisherige, sichtbarkeitsgesteuerte Einzelabfrage.
