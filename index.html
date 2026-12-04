@@ -3992,6 +3992,9 @@ function getRestaurantImage(
   // Bilddaten werden separat und erst beim tatsächlichen Anzeigen geladen.
   const storedImage = cleanValue(place.bild);
   if(storedImage) return storedImage;
+  // Die API liefert die Bildverfügbarkeit direkt mit der Restaurantliste.
+  // Ohne gespeichertes Bild wird kein unnötiger Bildabruf (404) ausgelöst.
+  if(place.bild_vorhanden === false || place.bild_vorhanden === 0) return "";
   return API_URL + "?action=restaurantImage&id=" + encodeURIComponent(String(place.id));
 }
 
