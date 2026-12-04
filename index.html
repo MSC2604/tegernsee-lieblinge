@@ -8196,21 +8196,29 @@ async function loadRestaurantPhotoGallery(restaurantId){
     if(requestId===restaurantPhotoGalleryRequestId)console.warn("Restaurantgalerie konnte nicht geladen werden",error);
   }
 }
+let restaurantGalleryAdminRequestId=0;
 async function loadRestaurantGallery(restaurantId){
   const target=document.getElementById("restaurantGalleryExisting"),status=document.getElementById("restaurantGalleryStatus");
   if(!target)return;
+  const requestedRestaurantId=String(restaurantId);
+  const requestId=++restaurantGalleryAdminRequestId;
   target.replaceChildren();if(status)status.textContent="Gespeicherte Bilder werden geladen …";
   const orderButton=document.getElementById("saveRestaurantGalleryOrderButton");
   if(orderButton)orderButton.style.display="none";
   restaurantGalleryOrderDirty=false;
   try{
-    const response=await fetch(galleryApiUrl({action:"gallery",restaurantId}));
+    const response=await fetch(galleryApiUrl({action:"gallery",restaurantId:requestedRestaurantId}));
     if(!response.ok)throw new Error("Galerie konnte nicht geladen werden.");
     const images=await response.json();
+    // Ein langsamer Abruf für das zuvor bearbeitete Restaurant darf nicht
+    // die Galerie des inzwischen ausgewählten Restaurants überschreiben.
+    if(requestId!==restaurantGalleryAdminRequestId||String(editId||"")!==requestedRestaurantId)return;
     restaurantGalleryAdminItems=Array.isArray(images)?images.slice():[];
     renderRestaurantGalleryAdmin();
     if(status)status.textContent=images.length+" von 20 Bildern gespeichert. Mit ↑ und ↓ kannst du die Reihenfolge ändern.";
-  }catch(error){if(status)status.textContent=error.message||"Galerie konnte nicht geladen werden.";}
+  }catch(error){
+    if(requestId===restaurantGalleryAdminRequestId&&String(editId||"")===requestedRestaurantId&&status)status.textContent=error.message||"Galerie konnte nicht geladen werden.";
+  }
 }
 function renderRestaurantGalleryAdmin(){
   const target=document.getElementById("restaurantGalleryExisting");if(!target)return;
