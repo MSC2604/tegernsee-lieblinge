@@ -4431,7 +4431,13 @@ function toggleFavorite(
     )
   );
 
-  render();
+  // Nur die betroffenen Herz-Schaltflächen aktualisieren statt alle Kacheln neu aufzubauen.
+  document.querySelectorAll("[data-favorite-id]").forEach(button => {
+    if(button.dataset.favoriteId !== id) return;
+    const active = isFavorite(id);
+    button.textContent = active ? "❤️" : "♡";
+    button.setAttribute("aria-label", active ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen");
+  });
 
 }
 
@@ -4683,6 +4689,7 @@ function render(){
 
               <button
                 class="fav"
+                data-favorite-id="${escapeAttr(place.id)}"
                 onclick="event.stopPropagation();toggleFavorite('${escapeAttr(place.id)}')" onkeydown="event.stopPropagation()" aria-label="${fav ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}"
               >
                 ${
@@ -5366,9 +5373,11 @@ function showFavorites(){
 
               <button
                 class="fav"
+                data-favorite-id="${escapeAttr(place.id)}"
                 onclick="toggleFavorite('${escapeAttr(place.id)}')"
+                aria-label="${isFavorite(place.id) ? "Aus Favoriten entfernen" : "Zu Favoriten hinzufügen"}"
               >
-                ❤️
+                ${isFavorite(place.id) ? "❤️" : "♡"}
               </button>
 
             </div>
