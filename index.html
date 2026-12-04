@@ -3989,9 +3989,10 @@ function getRestaurantImage(
   place
 ){
   if(!place) return "";
-  // Bilder werden zentral im Feld "bild" gespeichert,
-  // damit alle Nutzer dasselbe Bild sehen.
-  return cleanValue(place.bild);
+  // Bilddaten werden separat und erst beim tatsächlichen Anzeigen geladen.
+  const storedImage = cleanValue(place.bild);
+  if(storedImage) return storedImage;
+  return API_URL + "?action=restaurantImage&id=" + encodeURIComponent(String(place.id));
 }
 
 
@@ -4237,7 +4238,9 @@ function showPendingImage(
 }
 
 
-function prepareExistingImage(){
+let existingImageLoadPromise = Promise.resolve();
+
+async function prepareExistingImage(){
 
   if(!editId){
 
@@ -4261,37 +4264,39 @@ function prepareExistingImage(){
   const image = existingPlace ? cleanValue(existingPlace.bild) : "";
 
   if(image){
-
-    pendingLocalImage =
-      image;
-
-    pendingRemoveLocalImage =
-      false;
-
-    showPendingImage(
-      image
-    );
-
-  }else{
-
-    pendingLocalImage =
-      null;
-
-    pendingRemoveLocalImage =
-      false;
-
-    document.getElementById(
-      "imagepreview"
-
-    ).style.display =
-      "none";
-
-    document.getElementById(
-      "removeimage"
-    ).style.display =
-      "none";
-
+    pendingLocalImage = image;
+    pendingRemoveLocalImage = false;
+    showPendingImage(image);
+    existingImageLoadPromise = Promise.resolve();
+    return;
   }
+
+  pendingLocalImage = null;
+  pendingRemoveLocalImage = false;
+  document.getElementById("imagepreview").style.display = "none";
+  document.getElementById("removeimage").style.display = "none";
+
+  const requestedId = String(editId);
+  const imageUrl = API_URL + "?action=restaurantImage&id=" + encodeURIComponent(requestedId);
+  existingImageLoadPromise = (async () => {
+    try {
+      const response = await fetch(imageUrl, {cache:"no-store"});
+      if (!response.ok) return;
+      const blob = await response.blob();
+      const dataUrl = await new Promise((resolve,reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Restaurantbild konnte nicht gelesen werden."));
+        reader.readAsDataURL(blob);
+      });
+      if (String(editId) !== requestedId || pendingRemoveLocalImage || pendingLocalImage) return;
+      pendingLocalImage = dataUrl;
+      showPendingImage(dataUrl);
+    } catch(error) {
+      console.warn("Vorhandenes Restaurantbild konnte nicht für die Bearbeitung geladen werden.",error);
+    }
+  })();
+  return existingImageLoadPromise;
 
 }
 
@@ -6376,6 +6381,10 @@ function showCopyableMessage(title,message){
 }
 
 async function savePlace(){
+
+  // Ein bestehendes Bild muss vor dem Speichern vollständig geladen sein,
+  // damit es bei einer reinen Textänderung nicht versehentlich verloren geht.
+  await existingImageLoadPromise;
 
   // Dateiobjekte sichern, bevor das Formular geschlossen oder neu geladen wird.
   const selectedCardFiles = {
