@@ -8112,6 +8112,17 @@ function galleryApiUrl(params){
   Object.entries(params).forEach(([key,value])=>url.searchParams.set(key,String(value)));
   return url.toString();
 }
+async function fetchGalleryJson(params){
+  const controller=new AbortController();
+  const timeout=window.setTimeout(()=>controller.abort(),15000);
+  try{
+    const response=await fetch(galleryApiUrl(params),{cache:"no-store",signal:controller.signal});
+    if(!response.ok)throw new Error("Galeriedaten konnten nicht geladen werden (HTTP "+response.status+").");
+    return await response.json();
+  }finally{
+    window.clearTimeout(timeout);
+  }
+}
 let restaurantPhotoGalleryItems=[];
 let restaurantPhotoGalleryIndex=0;
 let restaurantPhotoGalleryRequestId=0;
@@ -8195,9 +8206,7 @@ async function loadRestaurantGalleryIndicators(){
       if(!request){
         const generation=restaurantGalleryCountsGeneration;
         request=(async()=>{
-          const response=await fetch(galleryApiUrl({action:"galleryCounts"}),{cache:"no-store"});
-          if(!response.ok)throw new Error("Galerie-Hinweise konnten nicht geladen werden.");
-          const rows=await response.json();
+          const rows=await fetchGalleryJson({action:"galleryCounts"});
           if(generation!==restaurantGalleryCountsGeneration)return;
           restaurantGalleryCounts.clear();
           if(Array.isArray(rows))rows.forEach(item=>{if(item?.restaurantId&&Number(item.count)>0)restaurantGalleryCounts.set(String(item.restaurantId),Number(item.count));});
@@ -8222,9 +8231,7 @@ async function loadRestaurantGalleryIndicators(){
 async function openTileRestaurantGallery(restaurantId){
   const requestId=++restaurantPhotoGalleryRequestId;
   try{
-    const response=await fetch(galleryApiUrl({action:"gallery",restaurantId}));
-    if(!response.ok)throw new Error("Bildergalerie konnte nicht geladen werden.");
-    const images=await response.json();
+    const images=await fetchGalleryJson({action:"gallery",restaurantId});
     // Bei mehreren schnellen Galerie-Tipps zählt nur die zuletzt angeforderte.
     if(requestId!==restaurantPhotoGalleryRequestId)return;
     if(!Array.isArray(images)||!images.length)return;
@@ -8243,9 +8250,7 @@ async function loadRestaurantPhotoGallery(restaurantId){
   const requestedRestaurantId=String(restaurantId);
   section.hidden=true;restaurantPhotoGalleryItems=[];
   try{
-    const response=await fetch(galleryApiUrl({action:"gallery",restaurantId:requestedRestaurantId}));
-    if(!response.ok)return;
-    const images=await response.json();
+    const images=await fetchGalleryJson({action:"gallery",restaurantId:requestedRestaurantId});
     // Ein verspäteter Abruf darf niemals die Galerie eines inzwischen
     // geöffneten anderen Restaurants überschreiben.
     if(requestId!==restaurantPhotoGalleryRequestId)return;
@@ -8268,9 +8273,7 @@ async function loadRestaurantGallery(restaurantId){
   if(orderButton)orderButton.style.display="none";
   restaurantGalleryOrderDirty=false;
   try{
-    const response=await fetch(galleryApiUrl({action:"gallery",restaurantId:requestedRestaurantId}));
-    if(!response.ok)throw new Error("Galerie konnte nicht geladen werden.");
-    const images=await response.json();
+    const images=await fetchGalleryJson({action:"gallery",restaurantId:requestedRestaurantId});
     // Ein langsamer Abruf für das zuvor bearbeitete Restaurant darf nicht
     // die Galerie des inzwischen ausgewählten Restaurants überschreiben.
     if(requestId!==restaurantGalleryAdminRequestId||String(editId||"")!==requestedRestaurantId)return;
