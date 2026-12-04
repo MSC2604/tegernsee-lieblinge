@@ -369,7 +369,10 @@ export default {
             },
             { type: "close" }
           ]
-        })
+        }),
+        // Eine langsame oder hängende Datenbankverbindung darf den Worker
+        // und damit die App-Anfrage nicht unbegrenzt blockieren.
+        signal: AbortSignal.timeout(15000)
       });
 
       const responseText = await response.text();
@@ -416,7 +419,8 @@ export default {
             })),
             { type: "close" }
           ]
-        })
+        }),
+        signal: AbortSignal.timeout(15000)
       });
       const responseText = await response.text();
       let data;
