@@ -4506,47 +4506,57 @@ const tileCardPending = new Map();
 let tileCardObserver = null;
 
 function loadTileCardLinks(list){
-  // Karteninformationen erst laden, wenn die jeweilige Restaurantkachel
-  // in die Nähe des sichtbaren Bereichs kommt. So starten beim App-Aufruf
-  // nicht bis zu 41 einzelne Datenbankabfragen gleichzeitig bzw. in Wellen.
+  // Kartenmetadaten für die Liste gebündelt laden: eine Datenbankabfrage
+  // statt einer einzelnen Abfrage pro sichtbarer Restaurantkachel.
   if(tileCardObserver){
     tileCardObserver.disconnect();
     tileCardObserver = null;
   }
-
   const places = list || [];
-  if(!("IntersectionObserver" in window)){
-    // Ältere Browser behalten das bisherige Verhalten als Rückfall.
-    for(let i = 0; i < places.length; i += 5){
-      Promise.all(places.slice(i, i + 5).map(loadOneTileCardLink));
-    }
-    return;
-  }
-
-  tileCardObserver = new IntersectionObserver(entries => {
-    for(const entry of entries){
-      if(!entry.isIntersecting) continue;
-      const container = entry.target;
-      tileCardObserver.unobserve(container);
-      const id = container.id.replace("tile-card-links-", "");
-      const place = places.find(item => String(item.id) === id);
-      if(place) loadOneTileCardLink(place);
-    }
-  }, {rootMargin:"700px 0px", threshold:0});
-
-  for(const place of places){
-    const container = document.getElementById("tile-card-links-" + String(place.id));
-    if(container){
-      if(tileCardCache.has(String(place.id))){
-        // Bereits bekannte Kartenlinks ohne erneute Netzwerkabfrage anzeigen.
-        loadOneTileCardLink(place);
-      }else{
-        tileCardObserver.observe(container);
+  const missingIds = [...new Set(places.map(place => String(place.id)).filter(id => !tileCardCache.has(id)))];
+  (async()=>{
+    if(missingIds.length){
+      try{
+        const response = await fetch(API_URL + "?action=cardsBulk&ids=" + encodeURIComponent(JSON.stringify(missingIds)), {
+          cache:"no-store",
+          headers:{"Accept":"application/json"}
+        });
+        const data = await response.json();
+        if(!response.ok) throw new Error(data.error || "Karteninformationen konnten nicht gebündelt geladen werden.");
+        const cardsByRestaurant = data.cardsByRestaurant || {};
+        missingIds.forEach(id => tileCardCache.set(id, cardsByRestaurant[id] || {}));
+      }catch(error){
+        console.warn("Gebündeltes Laden der Karteninformationen fehlgeschlagen; Einzelabruf wird verwendet.",error);
+        // Rückfall auf die bisherige, sichtbarkeitsgesteuerte Einzelabfrage.
+        if(!("IntersectionObserver" in window)){
+          for(let i = 0; i < places.length; i += 5){
+            Promise.all(places.slice(i, i + 5).map(loadOneTileCardLink));
+          }
+        }else{
+          tileCardObserver = new IntersectionObserver(entries => {
+            for(const entry of entries){
+              if(!entry.isIntersecting) continue;
+              const container = entry.target;
+              tileCardObserver.unobserve(container);
+              const id = container.id.replace("tile-card-links-", "");
+              const place = places.find(item => String(item.id) === id);
+              if(place) loadOneTileCardLink(place);
+            }
+          }, {rootMargin:"700px 0px", threshold:0});
+          for(const place of places){
+            if(tileCardCache.has(String(place.id))) continue;
+            const container = document.getElementById("tile-card-links-" + String(place.id));
+            if(container) tileCardObserver.observe(container);
+          }
+        }
+        return;
       }
     }
-  }
+    // Nur aktuell vorhandene Kacheln werden aktualisiert; bei Filtern und
+    // Favoritenansichten kommen die Daten aus dem bereits gefüllten Speicher.
+    for(const place of places) await loadOneTileCardLink(place);
+  })();
 }
-
 async function loadOneTileCardLink(place){
   const id = String(place.id);
   const container = document.getElementById("tile-card-links-" + id);
