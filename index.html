@@ -4239,6 +4239,7 @@ function showPendingImage(
 
 
 let existingImageLoadPromise = Promise.resolve();
+let existingImageLoadError = null;
 
 async function prepareExistingImage(){
 
@@ -4278,10 +4279,12 @@ async function prepareExistingImage(){
 
   const requestedId = String(editId);
   const imageUrl = API_URL + "?action=restaurantImage&id=" + encodeURIComponent(requestedId);
+  existingImageLoadError = null;
   existingImageLoadPromise = (async () => {
     try {
       const response = await fetch(imageUrl, {cache:"no-store"});
-      if (!response.ok) return;
+      if (response.status === 404) return;
+      if (!response.ok) throw new Error("Vorhandenes Restaurantbild konnte nicht geladen werden (HTTP " + response.status + ").");
       const blob = await response.blob();
       const dataUrl = await new Promise((resolve,reject) => {
         const reader = new FileReader();
@@ -4293,6 +4296,7 @@ async function prepareExistingImage(){
       pendingLocalImage = dataUrl;
       showPendingImage(dataUrl);
     } catch(error) {
+      existingImageLoadError = error;
       console.warn("Vorhandenes Restaurantbild konnte nicht für die Bearbeitung geladen werden.",error);
     }
   })();
@@ -6385,6 +6389,10 @@ async function savePlace(){
   // Ein bestehendes Bild muss vor dem Speichern vollständig geladen sein,
   // damit es bei einer reinen Textänderung nicht versehentlich verloren geht.
   await existingImageLoadPromise;
+  if(existingImageLoadError){
+    alert("Das vorhandene Restaurantbild konnte nicht sicher geladen werden. Bitte prüfe die Verbindung und versuche es erneut. Die Restaurantdaten wurden nicht gespeichert, damit das Bild nicht verloren geht.");
+    return;
+  }
 
   // Dateiobjekte sichern, bevor das Formular geschlossen oder neu geladen wird.
   const selectedCardFiles = {
