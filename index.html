@@ -5117,6 +5117,12 @@ function openDetail(
 
 function showHome(fromPhoneBack = false){
 
+  // Nur wenn tatsächlich eine Restaurant-Detailansicht geöffnet war, darf
+  // die Rückkehr zur vorherigen Sonderansicht (Karte/unvollständige Einträge)
+  // greifen. Ein Zurück-Klick direkt aus "Unvollständige Einträge" muss immer
+  // zur normalen Startseite führen.
+  const returningFromDetail = Boolean(currentPlace);
+
   // Die Zurück-Navigation darf nicht davon abhängen, dass ein asynchrones
   // popstate-Ereignis die Detailansicht schließt. Beim Antippen des App-
   // Zurück-Buttons wird die Ansicht deshalb sofort umgeschaltet und der
@@ -5138,7 +5144,7 @@ function showHome(fromPhoneBack = false){
     }
   }
 
-  if(detailReturnToMap){
+  if(returningFromDetail && detailReturnToMap){
     document.getElementById("incompleteView").style.display = "none";
     document.getElementById("detail").style.display = "none";
     document.getElementById("home").style.display = "none";
@@ -5155,7 +5161,7 @@ function showHome(fromPhoneBack = false){
     return;
   }
 
-  if(detailReturnToIncomplete){
+  if(returningFromDetail && detailReturnToIncomplete){
     document.getElementById("detail").style.display = "none";
     document.getElementById("home").style.display = "none";
     document.getElementById("homeHeader").style.display = "none";
@@ -5324,6 +5330,11 @@ function refreshIncompleteEntries(){
 
 function showIncompleteEntries(){
   closeAppMenu();
+  // Beim direkten Öffnen der Prüfliste keine alten Rücksprungziele aus einer
+  // vorherigen Detailansicht übernehmen.
+  currentPlace = null;
+  detailReturnToMap = false;
+  detailReturnToIncomplete = false;
   document.getElementById("home").style.display = "none";
   document.getElementById("homeHeader").style.display = "none";
   document.getElementById("detail").style.display = "none";
