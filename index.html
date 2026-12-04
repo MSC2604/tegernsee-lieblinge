@@ -8153,7 +8153,9 @@ function closeRestaurantGalleryLightbox(){const box=document.getElementById("res
 const restaurantGalleryCounts=new Map();
 let restaurantGalleryCountsLoaded=false;
 let restaurantGalleryCountsPromise=null;
+let restaurantGalleryCountsGeneration=0;
 function invalidateRestaurantGalleryCounts(){
+  restaurantGalleryCountsGeneration++;
   restaurantGalleryCountsLoaded=false;
   restaurantGalleryCountsPromise=null;
   restaurantGalleryCounts.clear();
@@ -8161,21 +8163,25 @@ function invalidateRestaurantGalleryCounts(){
 async function loadRestaurantGalleryIndicators(){
   const cards=document.getElementById("cards");if(!cards)return;
   try{
-    // Galerie-Zähler nur einmal erfolgreich laden. Beim Suchen/Filtern werden
-    // die Kacheln neu aufgebaut; die bereits geladenen Zähler reichen dafür aus.
+    // Galerie-Zähler nur einmal erfolgreich laden. Eine ältere Anfrage darf
+    // nach Upload/Löschen keine inzwischen aktualisierten Zähler überschreiben.
     if(!restaurantGalleryCountsLoaded){
-      if(!restaurantGalleryCountsPromise){
-        restaurantGalleryCountsPromise=(async()=>{
+      let request=restaurantGalleryCountsPromise;
+      if(!request){
+        const generation=restaurantGalleryCountsGeneration;
+        request=(async()=>{
           const response=await fetch(galleryApiUrl({action:"galleryCounts"}),{cache:"no-store"});
           if(!response.ok)throw new Error("Galerie-Hinweise konnten nicht geladen werden.");
           const rows=await response.json();
+          if(generation!==restaurantGalleryCountsGeneration)return;
           restaurantGalleryCounts.clear();
           if(Array.isArray(rows))rows.forEach(item=>{if(item?.restaurantId&&Number(item.count)>0)restaurantGalleryCounts.set(String(item.restaurantId),Number(item.count));});
           restaurantGalleryCountsLoaded=true;
         })();
+        restaurantGalleryCountsPromise=request;
       }
-      try{await restaurantGalleryCountsPromise;}
-      finally{restaurantGalleryCountsPromise=null;}
+      try{await request;}
+      finally{if(restaurantGalleryCountsPromise===request)restaurantGalleryCountsPromise=null;}
     }
     cards.querySelectorAll("[data-gallery-restaurant-id]").forEach(photo=>{
       const id=photo.dataset.galleryRestaurantId;
