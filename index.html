@@ -8159,16 +8159,21 @@ async function loadRestaurantGalleryIndicators(){
   }catch(error){console.warn("Galerie-Symbole konnten nicht geladen werden",error);}
 }
 async function openTileRestaurantGallery(restaurantId){
+  const requestId=++restaurantPhotoGalleryRequestId;
   try{
     const response=await fetch(galleryApiUrl({action:"gallery",restaurantId}));
     if(!response.ok)throw new Error("Bildergalerie konnte nicht geladen werden.");
     const images=await response.json();
+    // Bei mehreren schnellen Galerie-Tipps zählt nur die zuletzt angeforderte.
+    if(requestId!==restaurantPhotoGalleryRequestId)return;
     if(!Array.isArray(images)||!images.length)return;
     restaurantPhotoGalleryItems=images;restaurantPhotoGalleryIndex=0;
     const box=document.getElementById("restaurantGalleryLightbox");if(!box)return;
     if(box.parentElement!==document.body)document.body.appendChild(box);
     showRestaurantPhotoGalleryImage();box.hidden=false;
-  }catch(error){console.warn("Restaurantgalerie konnte nicht geöffnet werden",error);}
+  }catch(error){
+    if(requestId===restaurantPhotoGalleryRequestId)console.warn("Restaurantgalerie konnte nicht geöffnet werden",error);
+  }
 }
 async function loadRestaurantPhotoGallery(restaurantId){
   const section=document.getElementById("restaurantPhotoGallery");
