@@ -4720,7 +4720,7 @@ function render(){
 
         return `
 
-          <article class="card" tabindex="0" aria-label="Details zu ${escapeAttr(place.name)} öffnen" onclick="openDetail('${escapeAttr(place.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('${escapeAttr(place.id)}')}">
+          <article class="card" id="restaurant-card-${escapeAttr(place.id)}" tabindex="0" aria-label="Details zu ${escapeAttr(place.name)} öffnen" onclick="openDetail('${escapeAttr(place.id)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDetail('${escapeAttr(place.id)}')}">
 
             <div class="cardtop">
 
@@ -5393,33 +5393,44 @@ function updateSearchSuggestions(){
   box.hidden = false;
 }
 
-function selectSearchSuggestion(id){
-  const place = restaurants.find(item => String(item.id) === String(id));
-  if(!place) return;
-
-  // Die Suche zeigt die normale Restaurant-Kachel statt direkt die Details.
-  // Den Restaurantnamen als Suchbegriff übernehmen, damit render() genau
-  // diesen Treffer in der gewohnten Kachelansicht anzeigt.
+function scrollToRestaurantCard(id){
+  // Alle Restaurants bleiben in der Liste. Nur die Position wird zum
+  // gewünschten Eintrag verschoben, ohne Filter oder Detailansicht.
   const input = document.getElementById("search");
-  if(input) input.value = place.name || "";
+  if(input) input.value = "";
   currentFilter = "Alle";
   closeSearch();
   showHome();
-  window.scrollTo({top:0,behavior:"auto"});
+
+  // showHome stellt gegebenenfalls noch die vorherige Scrollposition wieder her.
+  // Deshalb erst danach zur gesuchten Kachel scrollen.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    const card = document.getElementById("restaurant-card-" + String(id));
+    if(card) card.scrollIntoView({behavior:"smooth",block:"start"});
+  }));
 }
 
-// Enter zeigt alle passenden Restaurant-Kacheln in der normalen Übersicht.
+function selectSearchSuggestion(id){
+  scrollToRestaurantCard(id);
+}
+
+// Enter springt zum ersten passenden Treffer; alle Restaurant-Kacheln
+// bleiben sichtbar und unverändert in der normalen Übersicht.
 const restaurantSearchInput = document.getElementById("search");
 if (restaurantSearchInput) {
   restaurantSearchInput.addEventListener("input", updateSearchSuggestions);
   restaurantSearchInput.addEventListener("keydown", event => {
     if (event.key === "Enter") {
       event.preventDefault();
-      currentFilter = "Alle";
+      const query = restaurantSearchInput.value.trim().toLocaleLowerCase("de");
+      if(!query) return;
+      const match = restaurants.find(place =>
+        [place.name,place.ort,place.kategorie,place.adresse]
+          .filter(Boolean).join(" ").toLocaleLowerCase("de").includes(query)
+      );
       restaurantSearchInput.blur();
-      closeSearch();
-      showHome();
-      window.scrollTo({top:0,behavior:"auto"});
+      if(match) scrollToRestaurantCard(match.id);
+      else closeSearch();
     }
     if (event.key === "Escape") closeSearch();
   });
