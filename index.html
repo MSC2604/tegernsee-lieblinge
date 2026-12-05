@@ -1933,10 +1933,8 @@ main#home{max-width:1040px;padding:22px 18px 112px}
 .restaurant-gallery-lightbox[hidden]{display:none}
 .restaurant-gallery-lightbox{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.97);display:flex;align-items:center;justify-content:center;gap:0;padding:48px 0 58px;box-sizing:border-box;overflow:hidden}
 .restaurant-gallery-lightbox img{display:block;width:100vw;height:calc(100dvh - 106px);max-width:100vw;max-height:calc(100dvh - 106px);object-fit:contain;border-radius:0;transition:transform .18s ease;transform-origin:center center}
-.restaurant-gallery-lightbox-arrow,.restaurant-gallery-lightbox-close{border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;cursor:pointer;z-index:2}
-.restaurant-gallery-lightbox-arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:56px;font-size:32px}
-#restaurantGalleryLightPrev{left:8px}#restaurantGalleryLightNext{right:8px}
-.restaurant-gallery-lightbox-close{position:absolute;right:14px;top:8px;width:46px;height:46px;font-size:32px}
+.restaurant-gallery-lightbox-close{border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;cursor:pointer;z-index:2;position:absolute;right:14px;top:8px;width:46px;height:46px;font-size:32px}
+.restaurant-gallery-image-button,.restaurant-gallery-lightbox img{touch-action:pan-y}
 #restaurantGalleryLightCaption{position:absolute;bottom:12px;left:12px;right:12px;text-align:center;color:#fff;white-space:pre-wrap;font-size:13px;pointer-events:none}
 
 
@@ -2620,7 +2618,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{
   >
     🍽️
   </div>
-  <section id="restaurantPhotoGallery" class="restaurant-photo-gallery" hidden aria-label="Weitere Restaurantbilder"><h2>Bildergalerie</h2><div class="restaurant-gallery-viewer"><button type="button" class="restaurant-gallery-image-button" id="restaurantGalleryOpen" aria-label="Bild vergrößern"><img id="restaurantGalleryCurrentImage" alt="Restaurantbild"></button></div><div id="restaurantGalleryCurrentCaption" class="restaurant-gallery-caption"></div><div id="restaurantGalleryDots" class="restaurant-gallery-dots" aria-label="Bild auswählen"></div></section><div id="restaurantGalleryLightbox" class="restaurant-gallery-lightbox" hidden role="dialog" aria-modal="true" aria-label="Bildansicht"><button type="button" class="restaurant-gallery-lightbox-close" id="restaurantGalleryClose" aria-label="Schließen">×</button><button type="button" class="restaurant-gallery-lightbox-arrow" id="restaurantGalleryLightPrev" aria-label="Vorheriges Bild">‹</button><img id="restaurantGalleryLightImage" alt="Vergrößertes Restaurantbild"><button type="button" class="restaurant-gallery-lightbox-arrow" id="restaurantGalleryLightNext" aria-label="Nächstes Bild">›</button><div id="restaurantGalleryLightCaption"></div></div>
+  <section id="restaurantPhotoGallery" class="restaurant-photo-gallery" hidden aria-label="Weitere Restaurantbilder"><h2>Bildergalerie</h2><div class="restaurant-gallery-viewer"><button type="button" class="restaurant-gallery-image-button" id="restaurantGalleryOpen" aria-label="Bild vergrößern"><img id="restaurantGalleryCurrentImage" alt="Restaurantbild"></button></div><div id="restaurantGalleryCurrentCaption" class="restaurant-gallery-caption"></div><div id="restaurantGalleryDots" class="restaurant-gallery-dots" aria-label="Bild auswählen"></div></section><div id="restaurantGalleryLightbox" class="restaurant-gallery-lightbox" hidden role="dialog" aria-modal="true" aria-label="Bildansicht"><button type="button" class="restaurant-gallery-lightbox-close" id="restaurantGalleryClose" aria-label="Schließen">×</button><img id="restaurantGalleryLightImage" alt="Vergrößertes Restaurantbild"><div id="restaurantGalleryLightCaption"></div></div>
 
 
   <h1 id="dname"></h1>
@@ -8237,12 +8235,27 @@ function closeRestaurantGalleryLightbox(){const box=document.getElementById("res
     event.preventDefault();event.stopPropagation();
     openTileRestaurantGallery(restaurantId);
   },true);
-  bind("restaurantGalleryLightPrev",()=>moveRestaurantPhotoGallery(-1));
-  bind("restaurantGalleryLightNext",()=>moveRestaurantPhotoGallery(1));
   bind("restaurantGalleryOpen",openRestaurantGalleryLightbox);
   bind("restaurantGalleryClose",closeRestaurantGalleryLightbox);
   const box=document.getElementById("restaurantGalleryLightbox");
   if(box)box.addEventListener("click",event=>{if(event.target===box)closeRestaurantGalleryLightbox();});
+  const bindSwipe=element=>{
+    if(!element)return;
+    let startX=0,startY=0;
+    element.addEventListener("touchstart",event=>{
+      if(!event.touches||event.touches.length!==1)return;
+      startX=event.touches[0].clientX;startY=event.touches[0].clientY;
+    },{passive:true});
+    element.addEventListener("touchend",event=>{
+      if(!event.changedTouches||event.changedTouches.length!==1)return;
+      const deltaX=event.changedTouches[0].clientX-startX;
+      const deltaY=event.changedTouches[0].clientY-startY;
+      if(Math.abs(deltaX)<40||Math.abs(deltaX)<=Math.abs(deltaY)*1.2)return;
+      moveRestaurantPhotoGallery(deltaX<0?1:-1);
+    },{passive:true});
+  };
+  bindSwipe(document.getElementById("restaurantGalleryOpen"));
+  bindSwipe(document.getElementById("restaurantGalleryLightImage"));
   document.addEventListener("keydown",event=>{
     const lightbox=document.getElementById("restaurantGalleryLightbox");
     if(!lightbox||lightbox.hidden)return;
