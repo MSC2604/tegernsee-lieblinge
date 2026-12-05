@@ -5394,21 +5394,32 @@ function updateSearchSuggestions(){
 }
 
 function selectSearchSuggestion(id){
-  closeSearch();
+  const place = restaurants.find(item => String(item.id) === String(id));
+  if(!place) return;
+
+  // Die Suche zeigt die normale Restaurant-Kachel statt direkt die Details.
+  // Den Restaurantnamen als Suchbegriff übernehmen, damit render() genau
+  // diesen Treffer in der gewohnten Kachelansicht anzeigt.
   const input = document.getElementById("search");
-  if(input) input.value = "";
-  openDetail(id);
+  if(input) input.value = place.name || "";
+  currentFilter = "Alle";
+  closeSearch();
+  showHome();
+  window.scrollTo({top:0,behavior:"auto"});
 }
 
-// Enter bestätigt die Suche, blendet das Suchfenster aus und schließt die Bildschirmtastatur.
+// Enter zeigt alle passenden Restaurant-Kacheln in der normalen Übersicht.
 const restaurantSearchInput = document.getElementById("search");
 if (restaurantSearchInput) {
   restaurantSearchInput.addEventListener("input", updateSearchSuggestions);
   restaurantSearchInput.addEventListener("keydown", event => {
     if (event.key === "Enter") {
       event.preventDefault();
+      currentFilter = "Alle";
       restaurantSearchInput.blur();
       closeSearch();
+      showHome();
+      window.scrollTo({top:0,behavior:"auto"});
     }
     if (event.key === "Escape") closeSearch();
   });
