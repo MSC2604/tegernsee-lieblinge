@@ -71,7 +71,12 @@ export async function sendRestaurantWebsiteDigest({
   const meaningfulProposals = proposals.filter(item =>
     !areRestaurantValuesEquivalent(item.field, item.oldValue, item.newValue)
   );
-  const totalChanges = meaningfulProposals.length + cardChanges.length;
+  const inventoryChanges = summary.inventoryChanges && typeof summary.inventoryChanges === "object"
+    ? summary.inventoryChanges : { initialized: true, added: [], removed: [] };
+  const addedRestaurants = Array.isArray(inventoryChanges.added) ? inventoryChanges.added : [];
+  const removedRestaurants = Array.isArray(inventoryChanges.removed) ? inventoryChanges.removed : [];
+  const inventoryChangeCount = addedRestaurants.length + removedRestaurants.length;
+  const totalChanges = meaningfulProposals.length + cardChanges.length + inventoryChangeCount;
   const fieldNames = {
     telefon:"Telefonnummer", email:"E-Mail-Adresse", website:"Website", adresse:"Adresse",
     oeffnungszeiten:"Öffnungszeiten", ruhetag:"Ruhetag", betriebsferien:"Betriebsferien",
@@ -89,12 +94,18 @@ export async function sendRestaurantWebsiteDigest({
     "Darunter Unterseiten geprüft: " + subpagesChecked,
     "Baseline-Abdeckung (Startseiten-Snapshots): " + homepageSnapshots + " von " + configuredWebsiteSources + " Quell-URLs (" + baselineCoveragePercent + " %)",
     "Speise- und Getränkekarten-Links geprüft: " + (summary.cardsChecked == null ? "separate Kartenprüfung" : (Number(summary.cardsChecked)||0)),
+    "Neu hinzugefügte Restaurants: " + (inventoryChanges.initialized ? "Bestandsvergleich wird ab heute aufgebaut" : addedRestaurants.length),
+    "Gelöschte Restaurants: " + (inventoryChanges.initialized ? "Bestandsvergleich wird ab heute aufgebaut" : removedRestaurants.length),
     "Erkannte Änderungen: " + totalChanges, "Prüfprobleme: " + errors.length, "",
     totalChanges ? "Es wurden Änderungen erkannt. Bitte prüfe die Vorschläge in der App." : "Keine Änderungen festgestellt.",
     "Die Restaurant-Einträge in deiner App wurden NICHT automatisch verändert."
   ];
   const textBody = [
     ...summaryLines,
+    ...(inventoryChanges.initialized ? ["","BESTANDSVERGLEICH","Der aktuelle Bestand wurde gespeichert. Ab dem nächsten Prüftag werden neu hinzugefügte und gelöschte Restaurants automatisch erkannt."] : [
+      ...(addedRestaurants.length ? ["","NEU HINZUGEFÜGTE RESTAURANTS",...addedRestaurants.map(name => "+ " + name)] : []),
+      ...(removedRestaurants.length ? ["","GELÖSCHTE RESTAURANTS",...removedRestaurants.map(name => "− " + name)] : [])
+    ]),
     ...(meaningfulProposals.length ? ["","ÄNDERUNGEN AN RESTAURANTDATEN",...meaningfulProposals.map(item =>
       item.name+" – "+(fieldNames[item.field]||item.field)+"\nBisher: "+(item.oldValue||"Keine Angabe")+
       "\nNeu: "+(item.newValue||"Keine Angabe")+"\nQuelle: "+item.sourceUrl)] : []),
@@ -114,8 +125,11 @@ export async function sendRestaurantWebsiteDigest({
       <li>Darunter Unterseiten geprüft: ${subpagesChecked}</li>
       <li>Baseline-Abdeckung (Startseiten-Snapshots): ${homepageSnapshots} von ${configuredWebsiteSources} Quell-URLs (${baselineCoveragePercent} %)</li>
       <li>Speise- und Getränkekarten-Links geprüft: ${summary.cardsChecked == null ? "separate Kartenprüfung" : (Number(summary.cardsChecked)||0)}</li>
+      <li>Neu hinzugefügte Restaurants: ${inventoryChanges.initialized ? "Bestandsvergleich startet" : addedRestaurants.length}</li>
+      <li>Gelöschte Restaurants: ${inventoryChanges.initialized ? "Bestandsvergleich startet" : removedRestaurants.length}</li>
       <li>Erkannte Änderungen: ${totalChanges}</li><li>Prüfprobleme: ${errors.length}</li>
     </ul>
+    ${inventoryChanges.initialized ? "<p>Der aktuelle Restaurantbestand wurde als Ausgangspunkt gespeichert. Ab dem nächsten Prüftag werden neue und gelöschte Einträge automatisch gemeldet.</p>" : `<h3>Änderungen am Restaurantbestand</h3>${addedRestaurants.length ? `<p><strong>Neu hinzugefügt:</strong><br>${addedRestaurants.map(escapeHtml).join("<br>")}</p>` : ""}${removedRestaurants.length ? `<p><strong>Gelöscht:</strong><br>${removedRestaurants.map(escapeHtml).join("<br>")}</p>` : ""}${!inventoryChangeCount ? "<p>Keine neuen oder gelöschten Restaurants.</p>" : ""}`}
     <p><strong>${totalChanges?"Änderungen erkannt – bitte in der App prüfen.":"Keine Änderungen festgestellt."}</strong></p>
     <p>Die Restaurant-Einträge in deiner App wurden <strong>nicht automatisch verändert</strong>.</p>
     ${meaningfulProposals.length?`<h3>Änderungen an Restaurantdaten</h3>${meaningfulProposals.map(item=>`<section style="margin:16px 0;padding:12px;border:1px solid #dce6df;border-radius:8px">
