@@ -493,7 +493,8 @@ jobs:
           echo "Verified: the initial baseline is complete and proposal-free."
 
       - name: Verify that the daily report was accepted by Brevo
-        if: always() && steps.daily_audit_gate.outputs.run_daily_audit == 'true'
+        # A deployment-triggered audit can run after today's 06:00 check; that report belongs to the pre-deployment code. Verify delivery only in the independent daily audit or an explicit manual audit.
+        if: always() && steps.daily_audit_gate.outputs.run_daily_audit == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -593,7 +594,8 @@ jobs:
           echo "Verified: Brevo accepted the scheduled daily restaurant report."
 
       - name: Verify persisted 40 sections and daily email state
-        if: always() && steps.daily_audit_gate.outputs.run_daily_audit == 'true'
+        # The deployment-triggered audit still validates all 40 saved sections above, but must not fail because the earlier same-day report predates the deployment.
+        if: always() && steps.daily_audit_gate.outputs.run_daily_audit == 'true' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         shell: bash
         run: |
           set -euo pipefail
