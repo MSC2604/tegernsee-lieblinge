@@ -92,7 +92,7 @@ let belowProtectedInventorySendCalls = 0;
 const belowProtectedInventory = await sendRestaurantWebsiteDigest({
   db,
   env: { BREVO_API_KEY:"test-key", BREVO_FROM_EMAIL:"verified@example.org", MONITOR_NOTIFICATION_EMAIL:"recipient@example.org" },
-  summary: { totalRestaurantEntries:40, restaurantsWithoutWebsiteSource:0, runDate:"2026-11-24" },
+  summary: { totalRestaurantEntries:0, restaurantsWithoutWebsiteSource:0, runDate:"2026-11-24" },
   fetchImpl: async () => {
     belowProtectedInventorySendCalls++;
     return new Response(JSON.stringify({messageId:"must-not-send"}), {status:201});
@@ -100,12 +100,12 @@ const belowProtectedInventory = await sendRestaurantWebsiteDigest({
 });
 assert.equal(belowProtectedInventory.sent, false);
 assert.equal(belowProtectedInventory.acceptedByProvider, false);
-assert.match(belowProtectedInventory.reason, /mindestens 41/);
-assert.equal(belowProtectedInventorySendCalls, 0, "A report below the protected 41-entry inventory must never be sent.");
+assert.match(belowProtectedInventory.reason, /mindestens 1/);
+assert.equal(belowProtectedInventorySendCalls, 0, "An empty restaurant inventory must never be sent.");
 const send = async () => sendRestaurantWebsiteDigest({
   db,
   env: { BREVO_API_KEY:"test-key", BREVO_FROM_EMAIL:"verified@example.org", MONITOR_NOTIFICATION_EMAIL:"recipient@example.org" },
-  summary: { totalRestaurantEntries:41, restaurantsWithoutWebsiteSource:3, restaurantsChecked:41, externalEntriesChecked:2, pagesChecked:90, subpagesChecked:49, homepageSnapshots:43, configuredWebsiteSources:44, baselineCoveragePercent:97.7, cardsChecked:null, errors:[], runDate:"2026-11-" + String(++sendRunIndex).padStart(2,"0") },
+  summary: { totalRestaurantEntries:40, restaurantsWithoutWebsiteSource:3, restaurantsChecked:37, externalEntriesChecked:2, inventoryChanges:{initialized:false,added:["Neues Wirtshaus"],removed:["Dorfschänke"]}, pagesChecked:90, subpagesChecked:49, homepageSnapshots:43, configuredWebsiteSources:44, baselineCoveragePercent:97.7, cardsChecked:null, errors:[], runDate:"2026-11-" + String(++sendRunIndex).padStart(2,"0") },
   fetchImpl: async (url, options) => {
     assert.equal(url, "https://api.brevo.com/v3/smtp/email");
     sentPayloads.push(JSON.parse(options.body));
@@ -115,21 +115,21 @@ const send = async () => sendRestaurantWebsiteDigest({
 });
 const changed = await send();
 assert.equal(changed.sent,true);
-assert.equal(changed.count,2, "Technical-only legacy proposals must not be counted in the email");
+assert.equal(changed.count,4, "Restaurant additions/removals and meaningful changes must be counted; technical-only proposals are excluded.");
 assert.equal(changed.proposalCount,1);
 assert.equal(changed.ignoredTechnicalProposalCount,1);
 assert.equal(changed.cardChangeCount,1);
 assert.equal(proposalUpdated,1, "Only the meaningful proposal is marked as notified");
 assert.equal(cardUpdated,1);
 assert.equal(sentPayloads[0].to[0].email,"recipient@example.org");
-assert.match(sentPayloads[0].textContent,/Restaurants insgesamt im Datenbestand: 41/);
+assert.match(sentPayloads[0].textContent,/Restaurants insgesamt im Datenbestand: 40/);
 assert.match(sentPayloads[0].textContent,/Ohne hinterlegte Website \/ externen Eintrag: 3/);
-assert.match(sentPayloads[0].textContent,/Offizielle Restaurant-Webseiten geprüft: 41/);
+assert.match(sentPayloads[0].textContent,/Offizielle Restaurant-Webseiten geprüft: 37/);
 assert.match(sentPayloads[0].textContent,/Externe Eintragsseiten geprüft: 2/);
 assert.match(sentPayloads[0].textContent,/Darunter Unterseiten geprüft: 49/);
 assert.match(sentPayloads[0].textContent,/Baseline-Abdeckung \(Startseiten-Snapshots\): 43 von 44 Quell-URLs \(97\.7 %\)/);
 assert.match(sentPayloads[0].textContent,/Speise- und Getränkekarten-Links geprüft: separate Kartenprüfung/);
-assert.match(sentPayloads[0].htmlContent,/Restaurants insgesamt im Datenbestand: 41/);
+assert.match(sentPayloads[0].htmlContent,/Restaurants insgesamt im Datenbestand: 40/);
 assert.match(sentPayloads[0].htmlContent,/Ohne hinterlegte Website \/ externen Eintrag: 3/);
 assert.match(sentPayloads[0].htmlContent,/Gasthof &lt;See&gt;/);
 assert.match(sentPayloads[0].textContent,/08022 222222/);
