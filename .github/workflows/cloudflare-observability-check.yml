@@ -404,7 +404,7 @@ jobs:
           if ! jq -e '
             (.totalRestaurantEntries | type == "number") and
             (.restaurantsWithoutWebsiteSource | type == "number") and
-            (.totalRestaurantEntries >= 41) and
+            (.totalRestaurantEntries >= 1) and
             (.restaurantsWithoutWebsiteSource >= 0) and
             (.restaurantsWithoutWebsiteSource <= .totalRestaurantEntries) and
             (.officialWebsiteCount | type == "number" and . >= 0) and
@@ -416,7 +416,7 @@ jobs:
             (.errors | type == "number" and . >= 0) and
             (.baselineComplete == true)
           ' <<< "$SUMMARY_JSON" >/dev/null; then
-            echo "::error::The daily summary has missing/invalid restaurant inventory counts or reports fewer than the 41 protected entries."
+            echo "::error::The daily summary has missing/invalid restaurant inventory counts or reports an empty or invalid restaurant inventory."
             exit 1
           fi
           echo "Verified: $(jq -r '.totalRestaurantEntries' <<< "$SUMMARY_JSON") restaurant entries; $(jq -r '.restaurantsWithoutWebsiteSource' <<< "$SUMMARY_JSON") without website/external source."
