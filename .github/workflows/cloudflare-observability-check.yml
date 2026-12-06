@@ -1,4 +1,5 @@
 name: Check Cloudflare Worker Observability
+# Read-only audit can also be started by a workflow-file commit when a daily check is missing.
 
 on:
   workflow_run:
