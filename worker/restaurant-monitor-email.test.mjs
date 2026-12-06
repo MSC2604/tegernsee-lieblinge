@@ -102,10 +102,10 @@ assert.equal(belowProtectedInventory.sent, false);
 assert.equal(belowProtectedInventory.acceptedByProvider, false);
 assert.match(belowProtectedInventory.reason, /mindestens 1/);
 assert.equal(belowProtectedInventorySendCalls, 0, "An empty restaurant inventory must never be sent.");
-const send = async () => sendRestaurantWebsiteDigest({
+const send = async (inventoryChanges = {initialized:false,added:["Neues Wirtshaus"],removed:["Dorfschänke"]}) => sendRestaurantWebsiteDigest({
   db,
   env: { BREVO_API_KEY:"test-key", BREVO_FROM_EMAIL:"verified@example.org", MONITOR_NOTIFICATION_EMAIL:"recipient@example.org" },
-  summary: { totalRestaurantEntries:40, restaurantsWithoutWebsiteSource:3, restaurantsChecked:37, externalEntriesChecked:2, inventoryChanges:{initialized:false,added:["Neues Wirtshaus"],removed:["Dorfschänke"]}, pagesChecked:90, subpagesChecked:49, homepageSnapshots:43, configuredWebsiteSources:44, baselineCoveragePercent:97.7, cardsChecked:null, errors:[], runDate:"2026-11-" + String(++sendRunIndex).padStart(2,"0") },
+  summary: { totalRestaurantEntries:40, restaurantsWithoutWebsiteSource:3, restaurantsChecked:37, externalEntriesChecked:2, inventoryChanges, pagesChecked:90, subpagesChecked:49, homepageSnapshots:43, configuredWebsiteSources:44, baselineCoveragePercent:97.7, cardsChecked:null, errors:[], runDate:"2026-11-" + String(++sendRunIndex).padStart(2,"0") },
   fetchImpl: async (url, options) => {
     assert.equal(url, "https://api.brevo.com/v3/smtp/email");
     sentPayloads.push(JSON.parse(options.body));
@@ -139,7 +139,7 @@ assert.match(sentPayloads[0].textContent,/Obere Firstalm/);
 assert.match(sentPayloads[0].textContent,/separate Kartenprüfung/);
 assert.doesNotMatch(sentPayloads[0].textContent,/Bräustüberl Tegernsee/);
 proposalRows=[]; cardRows=[];
-const unchanged=await send();
+const unchanged=await send({initialized:false,added:[],removed:[]});
 assert.equal(unchanged.sent,true);
 assert.equal(unchanged.count,0);
 assert.match(sentPayloads[1].subject,/keine Änderungen/);
