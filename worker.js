@@ -36,6 +36,14 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
     const arg = value => ({ type: "text", value: value == null ? "" : String(value) });
     const cell = value => value == null ? "" : (typeof value === "object" && "value" in value ? value.value : value);
     const SHARD_COUNT = 40;
+    // Daily inventory snapshots allow the monitor to detect added and removed
+    // restaurants without relying on a fixed, hard-coded restaurant count.
+    await db(`CREATE TABLE IF NOT EXISTS restaurant_monitor_inventory (
+      run_date TEXT NOT NULL,
+      restaurant_id TEXT NOT NULL,
+      restaurant_name TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (run_date, restaurant_id)
+    )`);
     if (!Number.isInteger(shardIndex) || shardIndex < 0 || shardIndex >= SHARD_COUNT) throw new Error('Ungültiger Prüfabschnitt: ' + shardIndex);
     db.batch = async statements => {
       if (!Array.isArray(statements) || !statements.length) return null;
@@ -261,7 +269,33 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
     const homepageSnapshotsTotal = sum('homepageSnapshots');
     const configuredWebsiteSources = allWebsiteSources.length;
     const baselineCoveragePercent = configuredWebsiteSources ? Number((homepageSnapshotsTotal / configuredWebsiteSources * 100).toFixed(1)) : 100;
-    const scanSummary = { totalRestaurantEntries, restaurantsWithoutWebsiteSource: Math.max(0, totalRestaurantEntries - allSources.length), restaurantsChecked: sum('restaurantsChecked'), externalEntriesChecked: sum('externalEntriesChecked'), pagesChecked: sum('pagesChecked'), subpagesChecked: sum('subpagesChecked'), cardsChecked: sum('cardsChecked'), changes: sum('changes'), errors: allErrors.length, baselineOnly, officialWebsiteCount, externalEntryCount: allSources.filter(item => String(item.externer_eintrag || '').trim()).length, officialHomepageSnapshots: officialHomepageSnapshotsTotal, homepageSnapshots: homepageSnapshotsTotal, configuredWebsiteSources, baselineCoveragePercent, baselineComplete, runDate, shardsCompleted: completedShardIds.size };
+    // Compare today's restaurant IDs with the latest previously completed inventory.
+    // The first run after this feature is enabled establishes the starting point.
+    const previousInventoryDateResult = await db(
+      "SELECT run_date FROM restaurant_monitor_inventory WHERE run_date < ? ORDER BY run_date DESC LIMIT 1",
+      [arg(runDate)], true
+    );
+    const previousInventoryDate = String(cell(previousInventoryDateResult?.results?.[0]?.response?.result?.rows?.[0]?.[0]) || "");
+    let inventoryChanges = { initialized: !previousInventoryDate, added: [], removed: [] };
+    if (previousInventoryDate) {
+      const previousInventoryResult = await db(
+        "SELECT restaurant_id, restaurant_name FROM restaurant_monitor_inventory WHERE run_date=? ORDER BY restaurant_name COLLATE NOCASE",
+        [arg(previousInventoryDate)], true
+      );
+      const previousRows = previousInventoryResult?.results?.[0]?.response?.result?.rows || [];
+      const previousById = new Map(previousRows.map(row => [String(cell(row[0]) || ""), String(cell(row[1]) || "")]));
+      const currentById = new Map(allSources.map(item => [String(item.id), String(item.name || "")]));
+      inventoryChanges = {
+        initialized: false,
+        added: [...currentById].filter(([id]) => !previousById.has(id)).map(([, name]) => name).sort((a,b) => a.localeCompare(b, "de")),
+        removed: [...previousById].filter(([id]) => !currentById.has(id)).map(([, name]) => name).sort((a,b) => a.localeCompare(b, "de"))
+      };
+    }
+    await db.batch(allSources.map(item => ({
+      sql: "INSERT OR IGNORE INTO restaurant_monitor_inventory (run_date, restaurant_id, restaurant_name) VALUES (?, ?, ?)",
+      args: [arg(runDate), arg(item.id), arg(item.name)]
+    })));
+    const scanSummary = { totalRestaurantEntries, restaurantsWithoutWebsiteSource: Math.max(0, totalRestaurantEntries - allSources.length), restaurantsChecked: sum('restaurantsChecked'), externalEntriesChecked: sum('externalEntriesChecked'), pagesChecked: sum('pagesChecked'), subpagesChecked: sum('subpagesChecked'), cardsChecked: sum('cardsChecked'), changes: sum('changes'), errors: allErrors.length, baselineOnly, officialWebsiteCount, externalEntryCount: allSources.filter(item => String(item.externer_eintrag || '').trim()).length, officialHomepageSnapshots: officialHomepageSnapshotsTotal, homepageSnapshots: homepageSnapshotsTotal, configuredWebsiteSources, baselineCoveragePercent, baselineComplete, runDate, shardsCompleted: completedShardIds.size, inventoryChanges };
     console.log('Website-Prüfung:', JSON.stringify(scanSummary));
     let emailReport;
     try {
