@@ -280,9 +280,13 @@ jobs:
         run: |
           set -euo pipefail
           LOCAL_HHMM=$(TZ=Europe/Berlin date +%H%M)
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_run" && "$LOCAL_HHMM" < "0645" ]]; then
+          # The production Worker runs its 40 daily shards from 06:00 through 06:39
+          # Europe/Berlin. Never demand today's shards or Brevo report before that
+          # window has ended, regardless of whether this audit was triggered by a
+          # schedule, deployment, push, or manual dispatch.
+          if [[ "$LOCAL_HHMM" < "0645" ]]; then
             echo "run_daily_audit=false" >> "$GITHUB_OUTPUT"
-            echo "Daily audit deferred; the local shard window has not finished yet ($LOCAL_HHMM)."
+            echo "Daily audit deferred; the local 06:00-06:39 shard window has not finished yet ($LOCAL_HHMM)."
           else
             echo "run_daily_audit=true" >> "$GITHUB_OUTPUT"
             echo "Daily audit enabled for $GITHUB_EVENT_NAME at Europe/Berlin $LOCAL_HHMM."
