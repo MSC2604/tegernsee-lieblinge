@@ -367,7 +367,7 @@ jobs:
               filters: [
                 {key: "$metadata.service", operation: "eq", type: "string", value: "tegernsee-restaurants-api"}
               ],
-              needle: {value: "baselineComplete", isRegex: false, matchCase: false}
+              needle: {value: "Website-Prüfung:", isRegex: false, matchCase: false}
             }
           }')
           EVENTS_RESPONSE=$(mktemp)
