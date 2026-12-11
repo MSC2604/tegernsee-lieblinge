@@ -16,10 +16,12 @@ for (const total of [0, 1, 41, 100, 150, 500, 1000, 5000]) {
 assert.throws(() => selectMonitorShard([], -1, 40), /Ungültige/);
 assert.throws(() => selectMonitorShard([], 0, 0), /Ungültige/);
 
-// CET and CEST each map exactly 40 local 06:00–06:39 minutes to shard IDs 0..39.
+// Primary 06:00 and recovery 07:00 windows map exactly 40 local minutes to shard IDs 0..39.
 for (const [date, utcStart, cron] of [
-  ["2026-11-18", "05:00:00Z", "0-39 5 * * *"],
-  ["2027-07-18", "04:00:00Z", "0-39 4 * * *"]
+  ["2026-11-18", "05:00:00Z", "0-39 5 * * *"], // 06:00 CET
+  ["2027-07-18", "04:00:00Z", "0-39 4 * * *"], // 06:00 CEST
+  ["2026-11-18", "06:00:00Z", "0-39 6 * * *"], // 07:00 CET recovery
+  ["2027-07-18", "05:00:00Z", "0-39 5 * * *"]  // 07:00 CEST recovery
 ]) {
   const slots = Array.from({ length: 40 }, (_, minute) => {
     const instant = new Date(date + "T" + utcStart);
@@ -37,7 +39,7 @@ for (const [date, utcStart, cron] of [
   assert.equal(getMonitorShardIndex(after), -1);
 }
 assert.equal(getMonitorShardIndex("2026-11-18T04:00:00Z"), -1);
-assert.equal(getMonitorShardIndex("2027-07-18T05:00:00Z"), -1);
+assert.equal(getMonitorShardIndex("2027-07-18T06:00:00Z"), -1); // 08:00 CEST remains outside both windows
 assert.equal(getMonitorShardIndex(new Date("invalid")), -1);
 
 function makeDb() {
