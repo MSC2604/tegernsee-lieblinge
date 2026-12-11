@@ -23,7 +23,7 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
           { type: "execute", stmt: { sql, args, want_rows: wantRows } },
           { type: "close" }
         ] }),
-        signal: AbortSignal.timeout(15000)
+        signal: AbortSignal.timeout(30000)
       });
       const data = await response.json();
       if (!response.ok) throw new Error(`Turso HTTP ${response.status}`);
@@ -49,7 +49,7 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
       if (!Array.isArray(statements) || !statements.length) return null;
       const requests = statements.map(item => ({ type: 'execute', stmt: { sql: item.sql, args: item.args || [], want_rows: false } }));
       requests.push({ type: 'close' });
-      const response = await fetch(dbUrl, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURSO_AUTH_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ baton: null, requests }), signal: AbortSignal.timeout(15000) });
+      const response = await fetch(dbUrl, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURSO_AUTH_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ baton: null, requests }), signal: AbortSignal.timeout(30000) });
       const data = await response.json();
       if (!response.ok) throw new Error('Turso-Batch HTTP ' + response.status);
       const failed = (data?.results || []).find(result => result?.type === 'error' || result?.error || result?.response?.error);
@@ -62,7 +62,7 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
       if (!Array.isArray(statements) || !statements.length) return null;
       const requests = statements.map(item => ({ type: 'execute', stmt: { sql: item.sql, args: item.args || [], want_rows: true } }));
       requests.push({ type: 'close' });
-      const response = await fetch(dbUrl, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURSO_AUTH_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ baton: null, requests }), signal: AbortSignal.timeout(15000) });
+      const response = await fetch(dbUrl, { method: 'POST', headers: { Authorization: 'Bearer ' + env.TURSO_AUTH_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify({ baton: null, requests }), signal: AbortSignal.timeout(30000) });
       const data = await response.json();
       if (!response.ok) throw new Error('Turso-Lese-Batch HTTP ' + response.status);
       const failed = (data?.results || []).find(result => result?.type === 'error' || result?.error || result?.response?.error);
