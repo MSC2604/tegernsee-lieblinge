@@ -41,8 +41,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          grep -Fxq 'crons = ["0-39 4 * * *", "0-39 5 * * *"]' wrangler.toml
-          echo "Verified: exactly 40 local 06:00-06:39 monitoring slots in CET and CEST."
+          grep -Fxq 'crons = ["0-39 4 * * *", "0-39 5 * * *", "0-39 6 * * *"]' wrangler.toml
+          echo "Verified: primary 06:00 and recovery 07:00 monitoring windows in CET and CEST."
 
       - name: Verify Brevo sender and recipient configuration
         shell: bash
