@@ -6,10 +6,11 @@ compatibility_date = "2026-10-16"
 BREVO_FROM_EMAIL = "msc4021@arcor.de"
 MONITOR_NOTIFICATION_EMAIL = "msc4021@arcor.de"
 
-# Only the matching seasonal UTC trigger executes: 05:00-05:39 UTC in CET
-# or 04:00-04:39 UTC in CEST. The scheduled handler verifies cron and Berlin time.
+# Primary check: 06:00-06:39 Europe/Berlin.
+# Recovery pass: 07:00-07:39 Europe/Berlin if the first pass missed any shard
+# or Brevo did not accept the report. The handler validates each seasonal UTC slot.
 [triggers]
-crons = ["0-39 4 * * *", "0-39 5 * * *"]
+crons = ["0-39 4 * * *", "0-39 5 * * *", "0-39 6 * * *"]
 
 # Cloudflare Workers Observability: persist logs and invocation events.
 [observability]
