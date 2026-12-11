@@ -7,9 +7,9 @@ export function selectMonitorShard(items, shardIndex, shardCount) {
   return items.filter((_, index) => index % shardCount === shardIndex);
 }
 
-// Return the only UTC cron expression whose scheduled instant maps to the
-// active 06:00–06:39 Europe/Berlin window. The other configured UTC trigger
-// is deliberately skipped on each date.
+// Accept the primary 06:00–06:39 pass and a recovery pass at 07:00–07:39
+// Europe/Berlin. The seasonal UTC schedules overlap by design: UTC 05 is
+// 06:00 CET in winter and 07:00 CEST in summer.
 export function getExpectedMonitorCron(scheduledInstant) {
   const date = scheduledInstant instanceof Date ? scheduledInstant : new Date(scheduledInstant);
   if (!Number.isFinite(date.getTime())) return "";
@@ -18,10 +18,12 @@ export function getExpectedMonitorCron(scheduledInstant) {
   }).formatToParts(date).map(part => [part.type, part.value]));
   const hour = Number(parts.hour);
   const minute = Number(parts.minute);
-  if (hour !== 6 || !Number.isInteger(minute) || minute < 0 || minute > 39) return "";
   const utcHour = date.getUTCHours();
-  if (utcHour === 4) return "0-39 4 * * *"; // CEST
-  if (utcHour === 5) return "0-39 5 * * *"; // CET
+  if (!Number.isInteger(minute) || minute < 0 || minute > 39) return "";
+  // Primary: 06:00 local (04 UTC in CEST, 05 UTC in CET).
+  if (hour === 6 && (utcHour === 4 || utcHour === 5)) return `0-39 ${utcHour} * * *`;
+  // Recovery: 07:00 local (05 UTC in CEST, 06 UTC in CET).
+  if (hour === 7 && (utcHour === 5 || utcHour === 6)) return `0-39 ${utcHour} * * *`;
   return "";
 }
 
