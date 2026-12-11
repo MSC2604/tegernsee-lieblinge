@@ -78,8 +78,24 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
         content_hash TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT '',
         detail TEXT NOT NULL DEFAULT '', notified_at TEXT NOT NULL DEFAULT '',
         PRIMARY KEY (restaurant_id, kind)
+      )` },
+      { sql: `CREATE TABLE IF NOT EXISTS restaurant_monitor_email_runs (
+        run_date TEXT PRIMARY KEY, status TEXT NOT NULL,
+        claimed_at TEXT NOT NULL DEFAULT '', sent_at TEXT NOT NULL DEFAULT '',
+        detail TEXT NOT NULL DEFAULT ''
       )` }
     ]);
+    // A successful primary pass has already sent the daily report. The 07:00
+    // recovery pass must then be a cheap no-op, not a second full website crawl.
+    const existingEmailState = await db(
+      "SELECT status FROM restaurant_monitor_email_runs WHERE run_date=?",
+      [arg(runDate)], true
+    );
+    const existingEmailStatus = String(cell(existingEmailState?.results?.[0]?.response?.result?.rows?.[0]?.[0]) || "");
+    if (existingEmailStatus === "sent") {
+      console.log("[CRON] Recovery-Prüfung übersprungen; Tagesbericht wurde bereits versendet:", JSON.stringify({ runDate, shard: shardIndex + 1 }));
+      return { completed: true, skipped: true, reason: "daily_report_already_sent", runDate };
+    }
     // Bestehende Tabellen aus älteren Läufen nachziehen: Der Upsert unten
     // verwendet notified_at auch dann, wenn die Tabelle bereits existiert.
     const cardCheckColumns = await db("PRAGMA table_info(restaurant_card_checks)", [], true);
