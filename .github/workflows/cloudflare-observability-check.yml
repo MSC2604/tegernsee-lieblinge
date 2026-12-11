@@ -274,17 +274,19 @@ jobs:
           SCHEDULED_EXCEPTIONS=$(jq '[.result.events.events[]? | select(.["$workers"].outcome == "exception")] | length' "$RESPONSE")
           echo "Scheduled invocation exceptions visible in this telemetry query: $SCHEDULED_EXCEPTIONS"
           echo "A transient invocation exception is not treated as a final daily failure by itself. The checks below require exactly 40 distinct saved sections, a complete baseline summary and Brevo acceptance."
-      - name: Enable daily audit after the 06:00–06:39 Europe/Berlin window
+      - name: Enable daily audit only for scheduled or manual checks after the recovery window
         id: daily_audit_gate
         shell: bash
         run: |
           set -euo pipefail
           LOCAL_HHMM=$(TZ=Europe/Berlin date +%H%M)
-          # The production Worker runs its primary 40 shards from 06:00-06:39 and a
-          # recovery pass from 07:00-07:39 Europe/Berlin. Never demand today's report before that
-          # window has ended, regardless of whether this audit was triggered by a
-          # schedule, deployment, push, or manual dispatch.
-          if [[ "$LOCAL_HHMM" < "0745" ]]; then
+          # The daily report belongs to the scheduled 06:00 primary and 07:00 recovery passes.
+          # Push/deployment checks validate production health, but must not re-audit an earlier
+          # same-day monitoring run that necessarily predates the new deployment.
+          if [[ "$GITHUB_EVENT_NAME" != "schedule" && "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+            echo "run_daily_audit=false" >> "$GITHUB_OUTPUT"
+            echo "Daily report audit skipped for $GITHUB_EVENT_NAME; production health checks still run."
+          elif [[ "$LOCAL_HHMM" < "0745" ]]; then
             echo "run_daily_audit=false" >> "$GITHUB_OUTPUT"
             echo "Daily audit deferred; the primary and 07:00-07:39 recovery windows have not finished yet ($LOCAL_HHMM)."
           else
