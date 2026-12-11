@@ -3045,7 +3045,8 @@ console.log("Tavily usage account:", {
         timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23"
       }).formatToParts(scheduledInstant).map(part => [part.type, part.value])
     ) : {};
-    // Only the matching UTC trigger for local 06:00–06:39 may execute.
+    // Only the matching UTC trigger for the primary 06:00 or recovery 07:00
+    // Europe/Berlin window may execute. Both passes share the same daily shard IDs.
     if (shardIndex < 0 || !expectedCron || controller?.cron !== expectedCron) {
       console.log("[CRON] Übersprungener UTC-Ausgleichslauf:", JSON.stringify({
         cron: controller?.cron || "", expectedCron,
