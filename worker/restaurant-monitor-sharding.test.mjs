@@ -7,10 +7,12 @@ import {
   isBaselinePassComplete
 } from "./restaurant-monitor-sharding.mjs";
 
-test("maps exactly 40 local 06:00–06:39 slots to the CET and CEST UTC triggers", () => {
+test("maps both primary and recovery 40-slot windows to CET and CEST UTC triggers", () => {
   for (const [date, utcStart, expectedCron] of [
-    ["2026-11-18", "05:00:00Z", "0-39 5 * * *"], // CET
-    ["2027-07-18", "04:00:00Z", "0-39 4 * * *"]  // CEST
+    ["2026-11-18", "05:00:00Z", "0-39 5 * * *"], // 06:00 CET
+    ["2027-07-18", "04:00:00Z", "0-39 4 * * *"], // 06:00 CEST
+    ["2026-11-18", "06:00:00Z", "0-39 6 * * *"], // 07:00 CET recovery
+    ["2027-07-18", "05:00:00Z", "0-39 5 * * *"]  // 07:00 CEST recovery
   ]) {
     const slots = Array.from({ length: 40 }, (_, minute) => {
       const instant = new Date(date + "T" + utcStart);
@@ -31,11 +33,11 @@ test("maps exactly 40 local 06:00–06:39 slots to the CET and CEST UTC triggers
   }
 });
 
-test("skips the UTC trigger that does not map to local 06:00–06:39", () => {
+test("skips UTC triggers outside the primary and recovery windows", () => {
   assert.equal(getMonitorShardIndex("2026-11-18T04:00:00Z"), -1); // 05:00 CET
   assert.equal(getExpectedMonitorCron("2026-11-18T04:00:00Z"), "");
-  assert.equal(getMonitorShardIndex("2027-07-18T05:00:00Z"), -1); // 07:00 CEST
-  assert.equal(getExpectedMonitorCron("2027-07-18T05:00:00Z"), "");
+  assert.equal(getMonitorShardIndex("2027-07-18T06:00:00Z"), -1); // 08:00 CEST
+  assert.equal(getExpectedMonitorCron("2027-07-18T06:00:00Z"), "");
   assert.equal(getMonitorShardIndex("2026-11-18T05:40:00Z"), -1);
   assert.equal(getMonitorShardIndex("2027-07-18T04:40:00Z"), -1);
   assert.equal(getMonitorShardIndex(new Date("invalid")), -1);
