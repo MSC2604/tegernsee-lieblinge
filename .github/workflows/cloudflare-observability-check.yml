@@ -56,11 +56,11 @@ jobs:
           fi
           echo "Cron schedule(s) actually stored in Cloudflare:"
           jq -r '.result.schedules[]?.cron // empty' "$RESPONSE"
-          if ! jq -e '.result.schedules | length == 2 and (map(.cron) | sort) == (["0-39 4 * * *", "0-39 5 * * *"] | sort)' "$RESPONSE" >/dev/null; then
-            echo "::error::Cloudflare Cron must contain exactly 0-39 4 * * * and 0-39 5 * * *."
+          if ! jq -e '.result.schedules | length == 3 and (map(.cron) | sort) == (["0-39 4 * * *", "0-39 5 * * *", "0-39 6 * * *"] | sort)' "$RESPONSE" >/dev/null; then
+            echo "::error::Cloudflare Cron must contain exactly 0-39 4 * * *, 0-39 5 * * * and 0-39 6 * * *."
             exit 1
           fi
-          echo "Verified: Cloudflare stores the exact two seasonal UTC triggers for 40 Berlin slots."
+          echo "Verified: Cloudflare stores primary and recovery UTC triggers for 40 Berlin slots each."
       - name: Verify that the Brevo API secret exists in the production Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -280,13 +280,13 @@ jobs:
         run: |
           set -euo pipefail
           LOCAL_HHMM=$(TZ=Europe/Berlin date +%H%M)
-          # The production Worker runs its 40 daily shards from 06:00 through 06:39
-          # Europe/Berlin. Never demand today's shards or Brevo report before that
+          # The production Worker runs its primary 40 shards from 06:00-06:39 and a
+          # recovery pass from 07:00-07:39 Europe/Berlin. Never demand today's report before that
           # window has ended, regardless of whether this audit was triggered by a
           # schedule, deployment, push, or manual dispatch.
-          if [[ "$LOCAL_HHMM" < "0645" ]]; then
+          if [[ "$LOCAL_HHMM" < "0745" ]]; then
             echo "run_daily_audit=false" >> "$GITHUB_OUTPUT"
-            echo "Daily audit deferred; the local 06:00-06:39 shard window has not finished yet ($LOCAL_HHMM)."
+            echo "Daily audit deferred; the primary and 07:00-07:39 recovery windows have not finished yet ($LOCAL_HHMM)."
           else
             echo "run_daily_audit=true" >> "$GITHUB_OUTPUT"
             echo "Daily audit enabled for $GITHUB_EVENT_NAME at Europe/Berlin $LOCAL_HHMM."
@@ -335,14 +335,14 @@ jobs:
              | (try ($message | split("Restaurant-Prüfabschnitt gespeichert: ") | last | fromjson) catch null) as $payload
              | select($payload != null and $payload.runDate == $runDate)
              | {shard: $payload.shard, totalShards: $payload.totalShards}]
-            | sort_by(.shard)
+            | sort_by(.shard) | group_by(.shard) | map(last) | sort_by(.shard)
           ' "$RESPONSE")
           echo "Today's saved shard telemetry: $SHARD_AUDIT"
           if ! jq -e 'length == 40 and (map(.shard) == [range(1; 41)]) and all(.[]; .totalShards == 40)' <<< "$SHARD_AUDIT" >/dev/null; then
             echo "::error::Telemetry does not show exactly one saved log for each of the 40 shard IDs 1 through 40."
             exit 1
           fi
-          echo "Verified: exactly 40 distinct saved section logs, with no missing or duplicate section."
+          echo "Verified: all 40 distinct shard IDs are present; repeated IDs from the recovery pass are collapsed."
 
       - name: Inspect the latest scheduled website-monitor summary
         id: website_summary
