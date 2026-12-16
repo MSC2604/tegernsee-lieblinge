@@ -36,14 +36,6 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
     const arg = value => ({ type: "text", value: value == null ? "" : String(value) });
     const cell = value => value == null ? "" : (typeof value === "object" && "value" in value ? value.value : value);
     const SHARD_COUNT = 40;
-    // Daily inventory snapshots allow the monitor to detect added and removed
-    // restaurants without relying on a fixed, hard-coded restaurant count.
-    await db(`CREATE TABLE IF NOT EXISTS restaurant_monitor_inventory (
-      run_date TEXT NOT NULL,
-      restaurant_id TEXT NOT NULL,
-      restaurant_name TEXT NOT NULL DEFAULT '',
-      PRIMARY KEY (run_date, restaurant_id)
-    )`);
     if (!Number.isInteger(shardIndex) || shardIndex < 0 || shardIndex >= SHARD_COUNT) throw new Error('Ungültiger Prüfabschnitt: ' + shardIndex);
     db.batch = async statements => {
       if (!Array.isArray(statements) || !statements.length) return null;
@@ -70,6 +62,31 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
       return data;
     };
     const runDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(scheduledInstant instanceof Date && Number.isFinite(scheduledInstant.getTime()) ? scheduledInstant : new Date());
+    // Fast-path already-sent days before any schema writes. The previous order
+    // executed several CREATE TABLE statements for every one of the 40 recovery
+    // invocations, even though almost all of them only needed to return early.
+    const emailStateTable = await db(
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='restaurant_monitor_email_runs'",
+      [], true
+    );
+    if (emailStateTable?.results?.[0]?.response?.result?.rows?.length) {
+      const existingEmailState = await db(
+        "SELECT status FROM restaurant_monitor_email_runs WHERE run_date=?",
+        [arg(runDate)], true
+      );
+      const existingEmailStatus = String(cell(existingEmailState?.results?.[0]?.response?.result?.rows?.[0]?.[0]) || "");
+      if (existingEmailStatus === "sent") {
+        console.log("[CRON] Recovery-Prüfung übersprungen; Tagesbericht wurde bereits versendet:", JSON.stringify({ runDate, shard: shardIndex + 1 }));
+        return { completed: true, skipped: true, reason: "daily_report_already_sent", runDate };
+      }
+    }
+    // Only a day that still needs work reaches schema setup and inventory writes.
+    await db(`CREATE TABLE IF NOT EXISTS restaurant_monitor_inventory (
+      run_date TEXT NOT NULL,
+      restaurant_id TEXT NOT NULL,
+      restaurant_name TEXT NOT NULL DEFAULT '',
+      PRIMARY KEY (run_date, restaurant_id)
+    )`);
     await db.batch([
       { sql: 'CREATE TABLE IF NOT EXISTS restaurant_monitor_shards (run_date TEXT NOT NULL, shard INTEGER NOT NULL, summary_json TEXT NOT NULL, errors_json TEXT NOT NULL, completed_at TEXT NOT NULL, PRIMARY KEY (run_date, shard))' },
       { sql: `CREATE TABLE IF NOT EXISTS restaurant_card_checks (
@@ -85,17 +102,6 @@ async function runScheduledRestaurantMonitoring(env, ctx, shardIndex, scheduledI
         detail TEXT NOT NULL DEFAULT ''
       )` }
     ]);
-    // A successful primary pass has already sent the daily report. The 07:00
-    // recovery pass must then be a cheap no-op, not a second full website crawl.
-    const existingEmailState = await db(
-      "SELECT status FROM restaurant_monitor_email_runs WHERE run_date=?",
-      [arg(runDate)], true
-    );
-    const existingEmailStatus = String(cell(existingEmailState?.results?.[0]?.response?.result?.rows?.[0]?.[0]) || "");
-    if (existingEmailStatus === "sent") {
-      console.log("[CRON] Recovery-Prüfung übersprungen; Tagesbericht wurde bereits versendet:", JSON.stringify({ runDate, shard: shardIndex + 1 }));
-      return { completed: true, skipped: true, reason: "daily_report_already_sent", runDate };
-    }
     // Bestehende Tabellen aus älteren Läufen nachziehen: Der Upsert unten
     // verwendet notified_at auch dann, wenn die Tabelle bereits existiert.
     const cardCheckColumns = await db("PRAGMA table_info(restaurant_card_checks)", [], true);
