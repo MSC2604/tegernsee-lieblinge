@@ -127,7 +127,7 @@ assert.match(sentPayloads[0].textContent,/Ohne hinterlegte Website \/ externen E
 assert.match(sentPayloads[0].textContent,/Offizielle Restaurant-Webseiten geprüft: 37/);
 assert.match(sentPayloads[0].textContent,/Externe Eintragsseiten geprüft: 2/);
 assert.match(sentPayloads[0].textContent,/Darunter Unterseiten geprüft: 49/);
-assert.match(sentPayloads[0].textContent,/Startseiten im heutigen Prüflauf erfolgreich abgerufen \(Startseiten-Snapshots\): 43 von 44 Quell-URLs \(97\.7 %\)/);
+assert.match(sentPayloads[0].textContent,/Startseiten im heutigen Prüflauf erfolgreich abgerufen: 43 von 44 Quell-URLs \(97\.7 %\)/);
 assert.match(sentPayloads[0].textContent,/Speise- und Getränkekarten-Links geprüft: separate Kartenprüfung/);
 assert.match(sentPayloads[0].htmlContent,/Restaurants insgesamt im Datenbestand: 40/);
 assert.match(sentPayloads[0].htmlContent,/Ohne hinterlegte Website \/ externen Eintrag: 3/);
