@@ -25,7 +25,7 @@ function responseRetryDelay(response, attempt) {
     const seconds = Number(value);
     if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 15000);
     const dateDelay = Date.parse(value) - Date.now();
-    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 4000);
+    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 15000);
   }
   return attempt * 3000;
 }
