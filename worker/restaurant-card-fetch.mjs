@@ -23,11 +23,11 @@ function retryDelay(response, attempt) {
   const header = response?.headers?.get?.("Retry-After");
   if (header) {
     const seconds = Number(header);
-    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 2000);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 15000);
     const until = Date.parse(header) - Date.now();
     if (Number.isFinite(until) && until > 0) return Math.min(until, 2000);
   }
-  return attempt * 1000;
+  return attempt * 3000;
 }
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
