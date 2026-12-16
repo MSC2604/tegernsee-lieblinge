@@ -92,7 +92,7 @@ export async function sendRestaurantWebsiteDigest({
     "Externe Eintragsseiten geprüft: " + (Number(summary.externalEntriesChecked)||0),
     "Webseiten und Unterseiten insgesamt geprüft: " + pagesChecked,
     "Darunter Unterseiten geprüft: " + subpagesChecked,
-    "Baseline-Abdeckung (Startseiten-Snapshots): " + homepageSnapshots + " von " + configuredWebsiteSources + " Quell-URLs (" + baselineCoveragePercent + " %)",
+    "Startseiten im heutigen Prüflauf erfolgreich abgerufen: " + homepageSnapshots + " von " + configuredWebsiteSources + " Quell-URLs (" + baselineCoveragePercent + " %)",
     "Speise- und Getränkekarten-Links geprüft: " + (summary.cardsChecked == null ? "separate Kartenprüfung" : (Number(summary.cardsChecked)||0)),
     "Neu hinzugefügte Restaurants: " + (inventoryChanges.initialized ? "Bestandsvergleich wird ab heute aufgebaut" : addedRestaurants.length),
     "Gelöschte Restaurants: " + (inventoryChanges.initialized ? "Bestandsvergleich wird ab heute aufgebaut" : removedRestaurants.length),
@@ -123,7 +123,7 @@ export async function sendRestaurantWebsiteDigest({
       <li>Externe Eintragsseiten geprüft: ${Number(summary.externalEntriesChecked)||0}</li>
       <li>Webseiten und Unterseiten insgesamt geprüft: ${pagesChecked}</li>
       <li>Darunter Unterseiten geprüft: ${subpagesChecked}</li>
-      <li>Baseline-Abdeckung (Startseiten-Snapshots): ${homepageSnapshots} von ${configuredWebsiteSources} Quell-URLs (${baselineCoveragePercent} %)</li>
+      <li>Startseiten im heutigen Prüflauf erfolgreich abgerufen: ${homepageSnapshots} von ${configuredWebsiteSources} Quell-URLs (${baselineCoveragePercent} %)</li>
       <li>Speise- und Getränkekarten-Links geprüft: ${summary.cardsChecked == null ? "separate Kartenprüfung" : (Number(summary.cardsChecked)||0)}</li>
       <li>Neu hinzugefügte Restaurants: ${inventoryChanges.initialized ? "Bestandsvergleich startet" : addedRestaurants.length}</li>
       <li>Gelöschte Restaurants: ${inventoryChanges.initialized ? "Bestandsvergleich startet" : removedRestaurants.length}</li>
