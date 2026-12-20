@@ -46,14 +46,9 @@ export async function sendRestaurantWebsiteDigest({
     newValue:String(cell(row[4])||""), sourceUrl:String(cell(row[5])||""),
     detectedAt:String(cell(row[6])||"")
   }));
-  const cardResult = await db(
-    "SELECT c.restaurant_id, r.name, c.kind, c.url, c.checked_at FROM restaurant_card_checks c LEFT JOIN restaurants r ON CAST(r.id AS TEXT)=c.restaurant_id WHERE c.status='changed' AND c.notified_at='' ORDER BY c.checked_at DESC LIMIT 100",
-    [], true
-  );
-  const cardChanges = (cardResult?.results?.[0]?.response?.result?.rows || []).map(row => ({
-    restaurantId:String(cell(row[0])||""), name:String(cell(row[1])||"Restaurant"),
-    kind:String(cell(row[2])||""), url:String(cell(row[3])||"")
-  }));
+  // Speisekarten werden über ihre gespeicherten URLs direkt in der App geöffnet.
+  // Inhaltsänderungen der externen Karten gehören deshalb nicht in den
+  // Restaurant-Änderungsbericht; die separate Erreichbarkeitsprüfung bleibt aktiv.
   const errors = Array.isArray(summary.errors) ? summary.errors : [];
   const pagesChecked = Number(summary.pagesChecked) || 0;
   const homepageSnapshots = Number(summary.homepageSnapshots) || 0;
@@ -76,15 +71,14 @@ export async function sendRestaurantWebsiteDigest({
   const addedRestaurants = Array.isArray(inventoryChanges.added) ? inventoryChanges.added : [];
   const removedRestaurants = Array.isArray(inventoryChanges.removed) ? inventoryChanges.removed : [];
   const inventoryChangeCount = addedRestaurants.length + removedRestaurants.length;
-  const totalChanges = meaningfulProposals.length + cardChanges.length + inventoryChangeCount;
+  const totalChanges = meaningfulProposals.length + inventoryChangeCount;
   const fieldNames = {
     telefon:"Telefonnummer", email:"E-Mail-Adresse", website:"Website", adresse:"Adresse",
     oeffnungszeiten:"Öffnungszeiten", ruhetag:"Ruhetag", betriebsferien:"Betriebsferien",
     website_text:"Website-Inhalt", dokumente:"Speisekarten- und PDF-Links",
     unterseiten:"Unterseiten-Links", externe_links:"Reservierungs- und Kontaktlinks"
   };
-  const cardName = kind => kind === "speisekarte" ? "Speisekarte" : "Getränkekarte";
-  const summaryLines = [
+   const summaryLines = [
     "Täglicher Restaurant-Prüfbericht","",
     "Restaurants insgesamt im Datenbestand: " + (summary.totalRestaurantEntries == null ? "nicht ermittelt" : Number(summary.totalRestaurantEntries)),
     "Ohne hinterlegte Website / externen Eintrag: " + (summary.restaurantsWithoutWebsiteSource == null ? "nicht ermittelt" : Number(summary.restaurantsWithoutWebsiteSource)),
@@ -109,9 +103,7 @@ export async function sendRestaurantWebsiteDigest({
     ...(meaningfulProposals.length ? ["","ÄNDERUNGEN AN RESTAURANTDATEN",...meaningfulProposals.map(item =>
       item.name+" – "+(fieldNames[item.field]||item.field)+"\nBisher: "+(item.oldValue||"Keine Angabe")+
       "\nNeu: "+(item.newValue||"Keine Angabe")+"\nQuelle: "+item.sourceUrl)] : []),
-    ...(cardChanges.length ? ["",summary.cardsChecked == null ? "ÄNDERUNGEN AN SPEISE- UND GETRÄNKEKARTEN (SEPARATE KARTENPRÜFUNG)" : "ÄNDERUNGEN AN SPEISE- UND GETRÄNKEKARTEN",...cardChanges.map(item =>
-      item.name+" – "+cardName(item.kind)+"\nQuelle: "+item.url)] : []),
-    ...(errors.length ? ["","NICHT ERREICHBARE SEITEN / PRÜFPROBLEME",...errors.map(item =>
+     ...(errors.length ? ["","NICHT ERREICHBARE SEITEN / PRÜFPROBLEME",...errors.map(item =>
       (item.name||"Restaurant")+"\n"+(item.detail||"Prüfung nicht möglich.")+(item.url?"\nQuelle: "+item.url:""))] : []),
     "","Öffne die App und gehe im Menü zu „Änderungen auf Restaurant-Webseiten“."
   ].join("\n");
@@ -137,8 +129,7 @@ export async function sendRestaurantWebsiteDigest({
       <p><strong>Bisher:</strong><br>${escapeHtml(item.oldValue||"Keine Angabe")}</p>
       <p><strong>Neu:</strong><br>${escapeHtml(item.newValue||"Keine Angabe")}</p>
       <p><a href="${escapeHtml(item.sourceUrl)}">Offizielle Quelle öffnen</a></p></section>`).join("")}`:""}
-    ${cardChanges.length?`<h3>Änderungen an Speise- und Getränkekarten${summary.cardsChecked == null ? " (separate Kartenprüfung)" : ""}</h3><ul>${cardChanges.map(item=>`<li><strong>${escapeHtml(item.name)}</strong> – ${escapeHtml(cardName(item.kind))}: <a href="${escapeHtml(item.url)}">Quelle öffnen</a></li>`).join("")}</ul>`:""}
-    ${errors.length?`<h3>Prüfprobleme</h3><ul>${errors.map(item=>`<li><strong>${escapeHtml(item.name||"Restaurant")}</strong>: ${escapeHtml(item.detail||"Prüfung nicht möglich.")} ${item.url?`<a href="${escapeHtml(item.url)}">Quelle</a>`:""}</li>`).join("")}</ul>`:""}
+     ${errors.length?`<h3>Prüfprobleme</h3><ul>${errors.map(item=>`<li><strong>${escapeHtml(item.name||"Restaurant")}</strong>: ${escapeHtml(item.detail||"Prüfung nicht möglich.")} ${item.url?`<a href="${escapeHtml(item.url)}">Quelle</a>`:""}</li>`).join("")}</ul>`:""}
     <p>Öffne die App und gehe im Menü zu „Änderungen auf Restaurant-Webseiten“.</p>`;
   // Ein Bericht pro Berliner Kalendertag: Die INSERT-RETURNING-Operation ist atomar.
   // Ein bestehender Status "sending"/"unknown" wird bewusst nicht erneut versendet,
@@ -230,14 +221,13 @@ export async function sendRestaurantWebsiteDigest({
   );
   const notificationUpdates = [
     ...meaningfulProposals.map(item => ({ sql: "UPDATE restaurant_change_proposals SET notified_at=? WHERE id=? AND notified_at=''", args: [arg(stamp), arg(item.id)] })),
-    ...cardChanges.map(item => ({ sql: "UPDATE restaurant_card_checks SET notified_at=? WHERE restaurant_id=? AND kind=? AND notified_at=''", args: [arg(stamp), arg(item.restaurantId), arg(item.kind)] }))
-  ];
+   ];
   if (notificationUpdates.length && typeof db.batch === "function") {
     await db.batch(notificationUpdates);
   } else {
     for (const item of notificationUpdates) await db(item.sql, item.args);
   }
-  return {sent:true,acceptedByProvider:true,recipient:notificationEmail,runDate,count:totalChanges,proposalCount:meaningfulProposals.length,cardChangeCount:cardChanges.length,ignoredTechnicalProposalCount:proposals.length-meaningfulProposals.length,errorCount:errors.length};
+  return {sent:true,acceptedByProvider:true,recipient:notificationEmail,runDate,count:totalChanges,proposalCount:meaningfulProposals.length,ignoredTechnicalProposalCount:proposals.length-meaningfulProposals.length,errorCount:errors.length};
 }
 
 /**
