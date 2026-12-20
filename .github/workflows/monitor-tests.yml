@@ -13,6 +13,7 @@ on:
       - "worker.js"
       - "index.html"
       - ".github/workflows/monitor-tests.yml"
+      - ".github/workflows/cloudflare-observability-check.yml"
   pull_request:
     paths:
       - "worker/restaurant-monitor*.mjs"
@@ -22,6 +23,7 @@ on:
       - "worker.js"
       - "index.html"
       - ".github/workflows/monitor-tests.yml"
+      - ".github/workflows/cloudflare-observability-check.yml"
   workflow_dispatch:
 
 permissions:

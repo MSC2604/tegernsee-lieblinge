@@ -396,11 +396,33 @@ jobs:
           LATEST_MESSAGE=$(jq -r '.message // ""' <<< "$LATEST_EVENT")
           SUMMARY_TIMESTAMP=$(jq -r '.timestamp // 0' <<< "$LATEST_EVENT")
           if [[ -z "$LATEST_MESSAGE" ]]; then
-            jq -c '[.result.events.events[]? | {timestamp, type: .["$metadata"].type, eventType: .["$workers"].eventType, message: (.["$metadata"].message // .source.message // .message // "")}] | .[:12]' "$EVENTS_RESPONSE" || true
-            echo "::error::No website-monitor summary found after the scheduled 40-minute window."
-            exit 1
+            echo "Telemetry did not return a Website-Prüfung event; checking the authoritative read-only database summary instead."
+            HEALTH_RESPONSE=$(mktemp)
+            HEALTH_STATUS=$(curl --silent --show-error --retry 3 --retry-delay 2 --output "$HEALTH_RESPONSE" --write-out "%{http_code}" \
+              "https://tegernsee-restaurants-api.msc4021.workers.dev/monitor-health")
+            echo "Read-only monitoring status HTTP status: $HEALTH_STATUS"
+            if [[ "$HEALTH_STATUS" != "200" ]] || ! jq -e --arg runDate "$EXPECTED_RUN_DATE" '
+              .ok == true and .database == "ok" and
+              .today.runDate == $runDate and
+              .today.shardsComplete == true and
+              .today.shardsStored == 40 and
+              .today.distinctShards == 40 and
+              .today.missingShardIds == [] and
+              .today.duplicateShardIds == [] and
+              .today.unexpectedShardIds == [] and
+              .today.email.recordedAsSent == true
+            ' "$HEALTH_RESPONSE" >/dev/null; then
+              jq -c '.today // .' "$HEALTH_RESPONSE" || true
+              echo "::error::Telemetry has no daily summary and the production database cannot confirm today's complete 40-section run and recorded email."
+              exit 1
+            fi
+            SUMMARY_JSON=$(jq -c '.today.summary + {runDate: .today.runDate}' "$HEALTH_RESPONSE")
+            SUMMARY_TIMESTAMP=0
+            echo "::warning::Cloudflare telemetry did not index the summary event; the complete persisted production summary is used as the source of truth."
+          else
+            SUMMARY_JSON="${LATEST_MESSAGE#*Website-Prüfung: }"
+            SUMMARY_TIMESTAMP=$(jq -r '.timestamp // 0' <<< "$LATEST_EVENT")
           fi
-          SUMMARY_JSON="${LATEST_MESSAGE#*Website-Prüfung: }"
           echo "Latest scheduled website-monitor summary: $SUMMARY_JSON"
           ACTUAL_RUN_DATE=$(jq -r '.runDate // ""' <<< "$SUMMARY_JSON")
           if [[ "$ACTUAL_RUN_DATE" != "$EXPECTED_RUN_DATE" ]]; then
