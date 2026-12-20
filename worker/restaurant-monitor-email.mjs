@@ -78,7 +78,7 @@ export async function sendRestaurantWebsiteDigest({
     website_text:"Website-Inhalt", dokumente:"Speisekarten- und PDF-Links",
     unterseiten:"Unterseiten-Links", externe_links:"Reservierungs- und Kontaktlinks"
   };
-   const summaryLines = [
+  const summaryLines = [
     "Täglicher Restaurant-Prüfbericht","",
     "Restaurants insgesamt im Datenbestand: " + (summary.totalRestaurantEntries == null ? "nicht ermittelt" : Number(summary.totalRestaurantEntries)),
     "Ohne hinterlegte Website / externen Eintrag: " + (summary.restaurantsWithoutWebsiteSource == null ? "nicht ermittelt" : Number(summary.restaurantsWithoutWebsiteSource)),
@@ -103,7 +103,7 @@ export async function sendRestaurantWebsiteDigest({
     ...(meaningfulProposals.length ? ["","ÄNDERUNGEN AN RESTAURANTDATEN",...meaningfulProposals.map(item =>
       item.name+" – "+(fieldNames[item.field]||item.field)+"\nBisher: "+(item.oldValue||"Keine Angabe")+
       "\nNeu: "+(item.newValue||"Keine Angabe")+"\nQuelle: "+item.sourceUrl)] : []),
-     ...(errors.length ? ["","NICHT ERREICHBARE SEITEN / PRÜFPROBLEME",...errors.map(item =>
+    ...(errors.length ? ["","NICHT ERREICHBARE SEITEN / PRÜFPROBLEME",...errors.map(item =>
       (item.name||"Restaurant")+"\n"+(item.detail||"Prüfung nicht möglich.")+(item.url?"\nQuelle: "+item.url:""))] : []),
     "","Öffne die App und gehe im Menü zu „Änderungen auf Restaurant-Webseiten“."
   ].join("\n");
@@ -129,7 +129,7 @@ export async function sendRestaurantWebsiteDigest({
       <p><strong>Bisher:</strong><br>${escapeHtml(item.oldValue||"Keine Angabe")}</p>
       <p><strong>Neu:</strong><br>${escapeHtml(item.newValue||"Keine Angabe")}</p>
       <p><a href="${escapeHtml(item.sourceUrl)}">Offizielle Quelle öffnen</a></p></section>`).join("")}`:""}
-     ${errors.length?`<h3>Prüfprobleme</h3><ul>${errors.map(item=>`<li><strong>${escapeHtml(item.name||"Restaurant")}</strong>: ${escapeHtml(item.detail||"Prüfung nicht möglich.")} ${item.url?`<a href="${escapeHtml(item.url)}">Quelle</a>`:""}</li>`).join("")}</ul>`:""}
+    ${errors.length?`<h3>Prüfprobleme</h3><ul>${errors.map(item=>`<li><strong>${escapeHtml(item.name||"Restaurant")}</strong>: ${escapeHtml(item.detail||"Prüfung nicht möglich.")} ${item.url?`<a href="${escapeHtml(item.url)}">Quelle</a>`:""}</li>`).join("")}</ul>`:""}
     <p>Öffne die App und gehe im Menü zu „Änderungen auf Restaurant-Webseiten“.</p>`;
   // Ein Bericht pro Berliner Kalendertag: Die INSERT-RETURNING-Operation ist atomar.
   // Ein bestehender Status "sending"/"unknown" wird bewusst nicht erneut versendet,
@@ -221,7 +221,7 @@ export async function sendRestaurantWebsiteDigest({
   );
   const notificationUpdates = [
     ...meaningfulProposals.map(item => ({ sql: "UPDATE restaurant_change_proposals SET notified_at=? WHERE id=? AND notified_at=''", args: [arg(stamp), arg(item.id)] })),
-   ];
+  ];
   if (notificationUpdates.length && typeof db.batch === "function") {
     await db.batch(notificationUpdates);
   } else {
