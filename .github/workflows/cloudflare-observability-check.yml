@@ -340,11 +340,32 @@ jobs:
             | sort_by(.shard) | group_by(.shard) | map(last) | sort_by(.shard)
           ' "$RESPONSE")
           echo "Today's saved shard telemetry: $SHARD_AUDIT"
-          if ! jq -e 'length == 40 and (map(.shard) == [range(1; 41)]) and all(.[]; .totalShards == 40)' <<< "$SHARD_AUDIT" >/dev/null; then
-            echo "::error::Telemetry does not show exactly one saved log for each of the 40 shard IDs 1 through 40."
-            exit 1
+          if jq -e 'length == 40 and (map(.shard) == [range(1; 41)]) and all(.[]; .totalShards == 40)' <<< "$SHARD_AUDIT" >/dev/null; then
+            echo "Verified: Cloudflare telemetry contains all 40 distinct saved shard IDs; repeated recovery logs are collapsed."
+          else
+            echo "Telemetry has not exposed all 40 saved-shard events yet; validating the authoritative read-only database summary."
+            HEALTH_RESPONSE=$(mktemp)
+            HEALTH_STATUS=$(curl --silent --show-error --retry 3 --retry-delay 2 --output "$HEALTH_RESPONSE" --write-out "%{http_code}" \
+              "https://tegernsee-restaurants-api.msc4021.workers.dev/monitor-health")
+            echo "Read-only monitoring status HTTP status: $HEALTH_STATUS"
+            if [[ "$HEALTH_STATUS" != "200" ]] || ! jq -e --arg runDate "$EXPECTED_RUN_DATE" '
+              .ok == true and .database == "ok" and
+              .today.runDate == $runDate and
+              .today.shardsComplete == true and
+              .today.summariesValid == true and
+              .today.shardsStored == 40 and
+              .today.distinctShards == 40 and
+              .today.shardIds == [range(1; 41)] and
+              .today.missingShardIds == [] and
+              .today.duplicateShardIds == [] and
+              .today.unexpectedShardIds == []
+            ' "$HEALTH_RESPONSE" >/dev/null; then
+              jq -c '.today // .' "$HEALTH_RESPONSE" || true
+              echo "::error::Telemetry is incomplete and the production database cannot confirm exactly 40 valid, distinct saved sections for today's run."
+              exit 1
+            fi
+            echo "::warning::Cloudflare telemetry has delayed some saved-shard events; all 40 valid, distinct sections are confirmed in the production database."
           fi
-          echo "Verified: all 40 distinct shard IDs are present; repeated IDs from the recovery pass are collapsed."
 
       - name: Inspect the latest scheduled website-monitor summary
         id: website_summary
