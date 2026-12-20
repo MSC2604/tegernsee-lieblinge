@@ -115,12 +115,12 @@ const send = async (inventoryChanges = {initialized:false,added:["Neues Wirtshau
 });
 const changed = await send();
 assert.equal(changed.sent,true);
-assert.equal(changed.count,4, "Restaurant additions/removals and meaningful changes must be counted; technical-only proposals are excluded.");
+assert.equal(changed.count,3, "Only restaurant additions/removals and meaningful restaurant-data changes are counted; menu content changes are excluded.");
 assert.equal(changed.proposalCount,1);
 assert.equal(changed.ignoredTechnicalProposalCount,1);
-assert.equal(changed.cardChangeCount,1);
+assert.equal(changed.cardChangeCount,undefined, "Menu content changes are not part of the restaurant digest.");
 assert.equal(proposalUpdated,1, "Only the meaningful proposal is marked as notified");
-assert.equal(cardUpdated,1);
+assert.equal(cardUpdated,0, "Menu change notifications are not consumed by the restaurant digest.");
 assert.equal(sentPayloads[0].to[0].email,"recipient@example.org");
 assert.match(sentPayloads[0].textContent,/Restaurants insgesamt im Datenbestand: 40/);
 assert.match(sentPayloads[0].textContent,/Ohne hinterlegte Website \/ externen Eintrag: 3/);
@@ -135,8 +135,8 @@ assert.match(sentPayloads[0].htmlContent,/Gasthof &lt;See&gt;/);
 assert.match(sentPayloads[0].textContent,/08022 222222/);
 assert.doesNotMatch(sentPayloads[0].textContent,/Schwarzentenn-Alm/);
 assert.doesNotMatch(sentPayloads[0].htmlContent,/&amp;source=site/);
-assert.match(sentPayloads[0].textContent,/Obere Firstalm/); 
-assert.match(sentPayloads[0].textContent,/separate Kartenprüfung/);
+assert.doesNotMatch(sentPayloads[0].textContent,/Obere Firstalm/);
+assert.doesNotMatch(sentPayloads[0].textContent,/ÄNDERUNGEN AN SPEISE- UND GETRÄNKEKARTEN/);
 assert.doesNotMatch(sentPayloads[0].textContent,/Bräustüberl Tegernsee/);
 proposalRows=[]; cardRows=[];
 const unchanged=await send({initialized:false,added:[],removed:[]});
@@ -145,7 +145,7 @@ assert.equal(unchanged.count,0);
 assert.match(sentPayloads[1].subject,/keine Änderungen/);
 assert.match(sentPayloads[1].textContent,/Keine Änderungen festgestellt/);
 assert.equal(proposalUpdated,1);
-assert.equal(cardUpdated,1);
+assert.equal(cardUpdated,0);
 
 // Ein 5xx-Fehler ist kein sicherer Beleg, dass Brevo die Nachricht nicht angenommen hat.
 // Deshalb darf derselbe Bericht nicht automatisch erneut gesendet werden.
