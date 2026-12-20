@@ -345,7 +345,7 @@ jobs:
           else
             echo "Telemetry has not exposed all 40 saved-shard events yet; validating the authoritative read-only database summary."
             HEALTH_RESPONSE=$(mktemp)
-            HEALTH_STATUS=$(curl --silent --show-error --retry 3 --retry-delay 2 --output "$HEALTH_RESPONSE" --write-out "%{http_code}" \\
+            HEALTH_STATUS=$(curl --silent --show-error --retry 3 --retry-delay 2 --output "$HEALTH_RESPONSE" --write-out "%{http_code}" \
               "https://tegernsee-restaurants-api.msc4021.workers.dev/monitor-health")
             echo "Read-only monitoring status HTTP status: $HEALTH_STATUS"
             if [[ "$HEALTH_STATUS" != "200" ]] || ! jq -e --arg runDate "$EXPECTED_RUN_DATE" '
