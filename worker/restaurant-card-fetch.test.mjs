@@ -55,6 +55,18 @@ test("records persistent HTTP 429 after two attempts without inventing a hash", 
   assert.equal(result.hash, undefined);
 });
 
+test("defers a long Retry-After instead of retrying before the server allows it", async () => {
+  let calls = 0;
+  const result = await fetchRestaurantCardHash("https://menu.example/deferred.pdf", async () => {
+    calls++;
+    return new Response("rate limited", { status: 429, headers: { "Retry-After": "120" } });
+  });
+  assert.equal(calls, 1);
+  assert.equal(result.status, "unreachable");
+  assert.match(result.detail, /Retry-After; erneuter Versuch beim nächsten Prüflauf/);
+  assert.equal(result.hash, undefined);
+});
+
 test("rejects unsafe local and non-HTTP URLs before fetching", async () => {
   let calls = 0;
   await assert.rejects(
