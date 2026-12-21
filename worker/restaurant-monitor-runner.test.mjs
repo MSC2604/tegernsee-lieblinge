@@ -256,6 +256,19 @@ assert.equal(persistent429Calls, 2);
 assert.equal(persistent429.pages, 0);
 assert.match(persistent429.errors[0].error, /HTTP 429 nach zwei Abrufversuchen/);
 
+// A server-requested cooldown longer than the in-run budget is deferred to the next scheduled pass.
+let deferred429Calls = 0;
+const deferred429 = await runRestaurantWebsiteMonitor({
+  db: makeDb().db, restaurants,
+  fetchImpl: async () => {
+    deferred429Calls++;
+    return new Response("rate limited", { status: 429, headers: { "Retry-After": "120" } });
+  }
+});
+assert.equal(deferred429Calls, 1);
+assert.equal(deferred429.pages, 0);
+assert.match(deferred429.errors[0].error, /Retry-After; erneuter Versuch beim nächsten Prüflauf/);
+
 // A short network failure is retried once before the monitor records an error.
 let retryCalls = 0;
 const retryResult = await runRestaurantWebsiteMonitor({
