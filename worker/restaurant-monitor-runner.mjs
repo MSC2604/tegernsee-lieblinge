@@ -12,7 +12,7 @@ import {
 
 const MAX_BYTES = 3 * 1024 * 1024;
 const MAX_PAGES = 3; // Homepage plus höchstens zwei relevante Unterseiten pro Restaurant.
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS = 20000; // Slow restaurant hosts get a little more time before the bounded retry.
 const FETCH_ATTEMPTS = 2;
 
 function retryableStatus(status) {
@@ -23,9 +23,12 @@ function responseRetryDelay(response, attempt) {
   const value = response?.headers?.get?.("Retry-After");
   if (value) {
     const seconds = Number(value);
-    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 15000);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      const delay = seconds * 1000;
+      return delay > 15000 ? null : delay;
+    }
     const dateDelay = Date.parse(value) - Date.now();
-    if (Number.isFinite(dateDelay) && dateDelay > 0) return Math.min(dateDelay, 15000);
+    if (Number.isFinite(dateDelay) && dateDelay > 0) return dateDelay > 15000 ? null : dateDelay;
   }
   return attempt * 3000;
 }
@@ -103,6 +106,11 @@ async function fetchOfficialHtml(rawUrl, origin, fetchImpl) {
           const delay = responseRetryDelay(response, attempt);
           try { await response.body?.cancel(); } catch { /* retry response body is not needed */ }
           clearTimeout(activeTimer);
+          if (delay === null) {
+            const deferred = new Error("HTTP " + response.status + " mit längerem Retry-After; erneuter Versuch beim nächsten Prüflauf.");
+            deferred.monitorDeferredRetry = true;
+            throw deferred;
+          }
           await wait(delay);
           response = null;
           continue;
@@ -111,6 +119,7 @@ async function fetchOfficialHtml(rawUrl, origin, fetchImpl) {
       } catch (error) {
         clearTimeout(activeTimer);
         lastError = error;
+        if (error?.monitorDeferredRetry) throw error;
         if (attempt === FETCH_ATTEMPTS) {
           if (error?.name === "AbortError" || /operation was aborted|timed? ?out|timeout/i.test(String(error?.message || error))) {
             throw new Error("Der Abruf wurde nach zwei Versuchen abgebrochen (Zeitüberschreitung).");
