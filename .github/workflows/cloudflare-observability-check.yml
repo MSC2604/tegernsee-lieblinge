@@ -24,6 +24,9 @@ concurrency:
 
 jobs:
   check-observability:
+    # Superseded queued deployments are expected during rapid consecutive commits.
+    # Do not report those cancellations as production health failures.
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion != 'cancelled'
     runs-on: ubuntu-latest
     steps:
       - name: Require the production Worker deployment to succeed
