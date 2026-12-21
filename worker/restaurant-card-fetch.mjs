@@ -1,7 +1,7 @@
 // Bounded, retry-aware fetch for official restaurant menu documents.
 // Only hashes are stored; restaurant records and document files are never modified.
 const MAX_BYTES = 7 * 1024 * 1024;
-const TIMEOUT_MS = 10000;
+const TIMEOUT_MS = 15000; // Allow slower official menu hosts a little more time.
 const MAX_ATTEMPTS = 2;
 
 function safeUrl(raw) {
@@ -23,9 +23,12 @@ function retryDelay(response, attempt) {
   const header = response?.headers?.get?.("Retry-After");
   if (header) {
     const seconds = Number(header);
-    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1000, 15000);
+    if (Number.isFinite(seconds) && seconds >= 0) {
+      const delay = seconds * 1000;
+      return delay > 15000 ? null : delay;
+    }
     const until = Date.parse(header) - Date.now();
-    if (Number.isFinite(until) && until > 0) return Math.min(until, 15000);
+    if (Number.isFinite(until) && until > 0) return until > 15000 ? null : until;
   }
   return attempt * 3000;
 }
@@ -64,6 +67,12 @@ export async function fetchRestaurantCardHash(rawUrl, fetchImpl = fetch) {
               const delay = retryDelay(response, attempt);
               clearTimeout(timer);
               try { await response.body?.cancel(); } catch { /* retry response body is not needed */ }
+              if (delay === null) {
+                return {
+                  status: "unreachable",
+                  detail: "HTTP " + response.status + " mit längerem Retry-After; erneuter Versuch beim nächsten Prüflauf."
+                };
+              }
               await wait(delay);
               response = null;
               break;
