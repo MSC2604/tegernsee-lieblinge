@@ -18,23 +18,43 @@ concurrency:
 jobs:
   verify-access:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
 
-      - name: Verify Cloudflare authentication (read-only)
+      - name: Verify Cloudflare authentication and read permissions
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
         shell: bash
         run: |
-          set -euo pipefail
+          set -uo pipefail
           if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
             echo "::error::Cloudflare repository secrets are missing."
             exit 1
           fi
+
           npx --yes wrangler@4.176.0 whoami
+          auth_status=$?
+          if [[ $auth_status -ne 0 ]]; then
+            echo "::error::Cloudflare authentication failed."
+            exit $auth_status
+          fi
+
+          echo "=== READ-ONLY: Restaurant Worker deployments ==="
+          npx --yes wrangler@4.176.0 deployments list --name tegernsee-restaurants-api
+          worker_status=$?
+          echo "WORKER_READ_STATUS=$worker_status"
+
+          echo "=== READ-ONLY: D1 databases visible to this token ==="
+          npx --yes wrangler@4.176.0 d1 list
+          d1_status=$?
+          echo "D1_READ_STATUS=$d1_status"
+
+          if [[ $worker_status -ne 0 || $d1_status -ne 0 ]]; then
+            echo "::warning::Authentication works, but one or more read permissions are missing or the command was unavailable."
+          fi
