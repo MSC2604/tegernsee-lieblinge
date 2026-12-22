@@ -1,6 +1,10 @@
 name: Central Cloudflare Project Audit
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/central-cloudflare-audit.yml"
   workflow_dispatch:
   schedule:
     - cron: "30 6 * * *"
