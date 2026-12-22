@@ -25,17 +25,17 @@ function retryDelay(response, attempt) {
     const seconds = Number(header);
     if (Number.isFinite(seconds) && seconds >= 0) {
       const delay = seconds * 1000;
-      return delay > 30000 ? null : delay;
+      return delay > 30000 ? null : Math.max(delay, attempt * 5000);
     }
     const until = Date.parse(header) - Date.now();
-    if (Number.isFinite(until) && until > 0) return until > 30000 ? null : until;
+    if (Number.isFinite(until) && until > 0) return until > 30000 ? null : Math.max(until, attempt * 5000);
   }
   return attempt * 5000;
 }
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-export async function fetchRestaurantCardHash(rawUrl, fetchImpl = fetch) {
+export async function fetchRestaurantCardHash(rawUrl, fetchImpl = fetch, waitImpl = wait) {
   let lastError;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
@@ -73,7 +73,7 @@ export async function fetchRestaurantCardHash(rawUrl, fetchImpl = fetch) {
                   detail: "HTTP " + response.status + " mit längerem Retry-After; erneuter Versuch beim nächsten Prüflauf."
                 };
               }
-              await wait(delay);
+              await waitImpl(delay);
               response = null;
               break;
             }
@@ -118,7 +118,7 @@ export async function fetchRestaurantCardHash(rawUrl, fetchImpl = fetch) {
       lastError = error;
       const transient = error?.name === "AbortError" || error instanceof TypeError;
       if (attempt < MAX_ATTEMPTS && transient) {
-        await wait(attempt * 500);
+        await waitImpl(attempt * 500);
         continue;
       }
       if (!transient) throw error;
