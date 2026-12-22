@@ -1,0 +1,95 @@
+name: Cloudflare Temporary KV Write Test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/cloudflare-kv-write-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-temporary-kv-write-test
+  cancel-in-progress: false
+
+jobs:
+  kv-write-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Create, write, read, and remove a temporary KV namespace
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
+            echo "::error::Cloudflare repository secrets are missing."
+            exit 1
+          fi
+
+          TEST_NAMESPACE="chatgpt-kv-permission-test"
+          TEST_KEY="permission-check"
+          TEST_VALUE="temporary-write-read-delete-test"
+
+          echo "Creating a dedicated temporary KV namespace..."
+          CREATE_OUTPUT="$(npx --yes wrangler@4.176.0 kv namespace create "$TEST_NAMESPACE" --json)"
+          printf '%s\n' "$CREATE_OUTPUT"
+
+          NAMESPACE_ID="$(printf '%s' "$CREATE_OUTPUT" | node -e '
+            let s = "";
+            process.stdin.on("data", d => s += d);
+            process.stdin.on("end", () => {
+              const find = x => {
+                if (!x || typeof x !== "object") return null;
+                if (typeof x.id === "string" && /^[0-9a-f-]{20,}$/i.test(x.id)) return x.id;
+                for (const v of Object.values(x)) {
+                  const r = find(v);
+                  if (r) return r;
+                }
+                return null;
+              };
+              try { console.log(find(JSON.parse(s)) || ""); } catch {}
+            });
+          ')"
+
+          if [[ -z "$NAMESPACE_ID" ]]; then
+            echo "::error::Namespace was not created or its ID could not be read."
+            exit 1
+          fi
+
+          cleanup() {
+            echo "Cleaning up the temporary test namespace..."
+            npx --yes wrangler@4.176.0 kv namespace delete --namespace-id "$NAMESPACE_ID" || {
+              echo "::warning::Automatic cleanup failed. Temporary namespace ID: $NAMESPACE_ID"
+              return 1
+            }
+          }
+          trap cleanup EXIT
+
+          echo "Writing a temporary test value..."
+          npx --yes wrangler@4.176.0 kv key put "$TEST_KEY" "$TEST_VALUE" --namespace-id "$NAMESPACE_ID"
+
+          echo "Reading back the temporary test value..."
+          READ_VALUE="$(npx --yes wrangler@4.176.0 kv key get "$TEST_KEY" --namespace-id "$NAMESPACE_ID")"
+          if [[ "$READ_VALUE" != "$TEST_VALUE" ]]; then
+            echo "::error::KV read-back did not match the test value."
+            exit 1
+          fi
+          echo "KV_WRITE_AND_READ_OK"
+
+          echo "Removing the temporary namespace (including its test key)..."
+          cleanup
+          trap - EXIT
+          echo "KV_CREATE_WRITE_READ_DELETE_OK"
