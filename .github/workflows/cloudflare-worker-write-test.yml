@@ -1,0 +1,86 @@
+name: Cloudflare Temporary Worker Script Write Test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/cloudflare-worker-write-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-temporary-worker-write-test
+  cancel-in-progress: false
+
+jobs:
+  worker-write-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Upload, verify, and delete an unrouted temporary Worker script
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          node <<'NODE'
+          const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token = process.env.CLOUDFLARE_API_TOKEN;
+          const scriptName = `chatgpt-permission-test-${Date.now()}`;
+          const url = `https://api.cloudflare.com/client/v4/accounts/${account}/workers/scripts/${scriptName}`;
+          const headers = { Authorization: `Bearer ${token}` };
+          let created = false;
+          let primaryError;
+          try {
+            console.log("Uploading isolated temporary Worker script (no routes or domains)...");
+            const form = new FormData();
+            form.append("metadata", new Blob([JSON.stringify({
+              main_module: "index.js",
+              compatibility_date: "2026-12-22"
+            })], { type: "application/json" }), "metadata.json");
+            form.append("index.js", new Blob([
+              'export default { async fetch() { return new Response("temporary permission test"); } };'
+            ], { type: "application/javascript+module" }), "index.js");
+            const uploaded = await fetch(url, { method: "PUT", headers, body: form });
+            const uploadBody = await uploaded.json().catch(() => ({}));
+            if (!uploaded.ok || uploadBody.success === false) {
+              throw new Error(`Cloudflare API ${uploaded.status}: ${JSON.stringify(uploadBody.errors || uploadBody)}`);
+            }
+            created = true;
+            console.log("WORKER_SCRIPT_UPLOAD_OK");
+
+            console.log("Reading temporary Worker script metadata...");
+            const read = await fetch(url, { headers });
+            const readBody = await read.json().catch(() => ({}));
+            if (!read.ok || readBody.success === false) {
+              throw new Error(`Worker read API ${read.status}: ${JSON.stringify(readBody.errors || readBody)}`);
+            }
+            console.log("WORKER_SCRIPT_READ_OK");
+          } catch (error) {
+            primaryError = error;
+          } finally {
+            if (created) {
+              try {
+                console.log("Deleting isolated temporary Worker script...");
+                const removed = await fetch(url, { method: "DELETE", headers });
+                const removeBody = await removed.json().catch(() => ({}));
+                if (!removed.ok || removeBody.success === false) {
+                  throw new Error(`Cloudflare API ${removed.status}: ${JSON.stringify(removeBody.errors || removeBody)}`);
+                }
+                console.log("WORKER_SCRIPT_DELETE_OK");
+              } catch (error) {
+                console.error("CRITICAL: Temporary Worker cleanup failed. Script:", scriptName, error.message);
+                primaryError ||= error;
+              }
+            }
+          }
+          if (primaryError) {
+            console.error(primaryError.message);
+            process.exitCode = 1;
+          } else {
+            console.log("WORKER_SCRIPT_CREATE_READ_DELETE_OK");
+          }
+          NODE
