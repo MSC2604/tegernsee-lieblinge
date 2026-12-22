@@ -16,6 +16,18 @@ test("retries HTTP 429 once and then hashes the menu", async () => {
   assert.match(result.hash, /^[a-f0-9]{64}$/);
 });
 
+test("retries two consecutive HTTP 429 responses and succeeds on the third attempt", async () => {
+  let calls = 0;
+  const result = await fetchRestaurantCardHash("https://menu.example/temporarily-limited.pdf", async () => {
+    calls++;
+    if (calls < 3) return new Response("rate limited", { status: 429, headers: { "Retry-After": "0" } });
+    return new Response(pdf, { status: 200, headers: { "Content-Type": "application/pdf" } });
+  });
+  assert.equal(calls, 3);
+  assert.equal(result.status, "ok");
+  assert.match(result.hash, /^[a-f0-9]{64}$/);
+});
+
 test("keeps PDFs above 1 MB eligible for content comparison", async () => {
   const largePdf = "%PDF-1.7\n" + "x".repeat(1_200_000);
   const result = await fetchRestaurantCardHash("https://menu.example/large.pdf", async () =>
@@ -43,15 +55,15 @@ test("stops safely above the 7 MB document limit", async () => {
   assert.match(result.detail, /über 7 MB/);
 });
 
-test("records persistent HTTP 429 after two attempts without inventing a hash", async () => {
+test("records persistent HTTP 429 after three attempts without inventing a hash", async () => {
   let calls = 0;
   const result = await fetchRestaurantCardHash("https://menu.example/blocked.pdf", async () => {
     calls++;
     return new Response("rate limited", { status: 429, headers: { "Retry-After": "0" } });
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(result.status, "unreachable");
-  assert.match(result.detail, /HTTP 429 nach zwei Abrufversuchen/);
+  assert.match(result.detail, /HTTP 429 nach drei Abrufversuchen/);
   assert.equal(result.hash, undefined);
 });
 
