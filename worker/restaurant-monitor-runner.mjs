@@ -25,7 +25,7 @@ function responseRetryDelay(response, attempt) {
     const seconds = Number(value);
     if (Number.isFinite(seconds) && seconds >= 0) {
       const delay = seconds * 1000;
-      return delay > 15000 ? null : delay;
+      return delay > 15000 ? null : Math.max(delay, attempt * 3000);
     }
     const dateDelay = Date.parse(value) - Date.now();
     if (Number.isFinite(dateDelay) && dateDelay > 0) return dateDelay > 15000 ? null : dateDelay;
@@ -81,7 +81,7 @@ async function readLimited(response) {
 }
 
 
-async function fetchOfficialHtml(rawUrl, origin, fetchImpl) {
+async function fetchOfficialHtml(rawUrl, origin, fetchImpl, waitImpl = wait) {
   let current = rawUrl;
   for (let hop = 0; hop <= 3; hop++) {
     const url = safeHttpUrl(current);
@@ -111,7 +111,7 @@ async function fetchOfficialHtml(rawUrl, origin, fetchImpl) {
             deferred.monitorDeferredRetry = true;
             throw deferred;
           }
-          await wait(delay);
+          await waitImpl(delay);
           response = null;
           continue;
         }
@@ -169,6 +169,7 @@ export async function runRestaurantWebsiteMonitor({
   db,
   restaurants,
   fetchImpl = fetch,
+  waitImpl = wait,
   now = () => new Date().toISOString(),
   onProgress,
   baselineOnly = false
@@ -204,7 +205,7 @@ export async function runRestaurantWebsiteMonitor({
     else report.restaurants++;
     let homepage;
     try {
-      homepage = await fetchOfficialHtml(root.href, root.origin, fetchImpl);
+      homepage = await fetchOfficialHtml(root.href, root.origin, fetchImpl, waitImpl);
     } catch (error) {
       // Some older directory entries still use HTTP although the same official
       // host now serves HTTPS. Retry the secure origin before recording a fault.
@@ -212,7 +213,7 @@ export async function runRestaurantWebsiteMonitor({
         const secureRoot = new URL(root.href);
         secureRoot.protocol = "https:";
         try {
-          homepage = await fetchOfficialHtml(secureRoot.href, secureRoot.origin, fetchImpl);
+          homepage = await fetchOfficialHtml(secureRoot.href, secureRoot.origin, fetchImpl, waitImpl);
           root = secureRoot;
         } catch (secureError) {
           // Report the final HTTPS failure, not the original HTTP failure;
@@ -244,7 +245,7 @@ export async function runRestaurantWebsiteMonitor({
       let snapshotUrl = pageUrl === root.href ? website : pageUrl;
       try {
         if (fetchError) throw fetchError;
-        if (html == null) html = await fetchOfficialHtml(pageUrl, root.origin, fetchImpl);
+        if (html == null) html = await fetchOfficialHtml(pageUrl, root.origin, fetchImpl, waitImpl);
       } catch (error) {
         // Some older sites have a broken PHP contact endpoint but retain the
         // equivalent static HTML page. Keep the fallback within the same host.
@@ -252,7 +253,7 @@ export async function runRestaurantWebsiteMonitor({
           const fallbackUrl = new URL(pageUrl);
           fallbackUrl.pathname = fallbackUrl.pathname.replace(/\.php$/i, ".html");
           try {
-            html = await fetchOfficialHtml(fallbackUrl.href, root.origin, fetchImpl);
+            html = await fetchOfficialHtml(fallbackUrl.href, root.origin, fetchImpl, waitImpl);
             effectiveUrl = fallbackUrl.href;
             snapshotUrl = fallbackUrl.href;
           } catch { /* report the original endpoint failure below */ }
@@ -319,7 +320,7 @@ export async function runRestaurantWebsiteMonitor({
       const batch = subpages.slice(i, i + 3);
       const fetched = await Promise.all(batch.map(async pageUrl => {
         try {
-          return { pageUrl, html: await fetchOfficialHtml(pageUrl, root.origin, fetchImpl), error: null };
+          return { pageUrl, html: await fetchOfficialHtml(pageUrl, root.origin, fetchImpl, waitImpl), error: null };
         } catch (error) {
           return { pageUrl, html: null, error };
         }
