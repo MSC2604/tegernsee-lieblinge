@@ -225,10 +225,12 @@ assert.equal(findRestaurantChanges(
   { betriebsferien: "9.11. – 18.12.26" }
 ).length, 0);
 
-// HTTP 429 is retried once, honoring a short Retry-After response.
+// HTTP 429 is retried once with a minimum backoff, even for Retry-After: 0.
 let rateLimitCalls = 0;
+const rateLimitDelays = [];
 const rateLimitResult = await runRestaurantWebsiteMonitor({
   db: makeDb().db, restaurants,
+  waitImpl: async delay => { rateLimitDelays.push(delay); },
   fetchImpl: async () => {
     rateLimitCalls++;
     if (rateLimitCalls === 1) {
@@ -242,6 +244,7 @@ const rateLimitResult = await runRestaurantWebsiteMonitor({
 assert.equal(rateLimitResult.pages, 1);
 assert.equal(rateLimitResult.errors.length, 0);
 assert.equal(rateLimitCalls, 2);
+assert.deepEqual(rateLimitDelays, [3000]);
 
 // A persistent HTTP 429 is clearly reported instead of silently becoming a baseline.
 let persistent429Calls = 0;
