@@ -2,8 +2,7 @@ name: Cloudflare Temporary KV Write Test
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
     paths:
       - ".github/workflows/cloudflare-kv-write-test.yml"
   workflow_dispatch:
@@ -20,76 +19,67 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Set up Node.js
-        uses: actions/setup-node@v7.2.0
-        with:
-          node-version: "24"
-
       - name: Create, write, read, and remove a temporary KV namespace
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: "false"
         shell: bash
         run: |
           set -Eeuo pipefail
-
-          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" || -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]]; then
-            echo "::error::Cloudflare repository secrets are missing."
-            exit 1
-          fi
-
-          TEST_NAMESPACE="chatgpt-kv-permission-test"
-          TEST_KEY="permission-check"
-          TEST_VALUE="temporary-write-read-delete-test"
-
-          echo "Creating a dedicated temporary KV namespace..."
-          CREATE_OUTPUT="$(npx --yes wrangler@4.176.0 kv namespace create "$TEST_NAMESPACE" --json)"
-          printf '%s\n' "$CREATE_OUTPUT"
-
-          NAMESPACE_ID="$(printf '%s' "$CREATE_OUTPUT" | node -e '
-            let s = "";
-            process.stdin.on("data", d => s += d);
-            process.stdin.on("end", () => {
-              const find = x => {
-                if (!x || typeof x !== "object") return null;
-                if (typeof x.id === "string" && /^[0-9a-f-]{20,}$/i.test(x.id)) return x.id;
-                for (const v of Object.values(x)) {
-                  const r = find(v);
-                  if (r) return r;
-                }
-                return null;
-              };
-              try { console.log(find(JSON.parse(s)) || ""); } catch {}
+          node <<'NODE'
+          const base = `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID}/storage/kv/namespaces`;
+          const headers = {
+            Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}`,
+            "Content-Type": "application/json"
+          };
+          async function request(url, options = {}) {
+            const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok || body.success === false) {
+              throw new Error(`Cloudflare API ${response.status}: ${JSON.stringify(body.errors || body)`);
+            }
+            return body;
+          }
+          let namespaceId;
+          let primaryError;
+          try {
+            console.log("Creating dedicated temporary KV namespace...");
+            const created = await request(base, {
+              method: "POST",
+              body: JSON.stringify({ title: "chatgpt-kv-permission-test" })
             });
-          ')"
+            namespaceId = created.result?.id;
+            if (!namespaceId) throw new Error("Cloudflare did not return a namespace ID.");
+            console.log("KV_NAMESPACE_CREATE_OK");
 
-          if [[ -z "$NAMESPACE_ID" ]]; then
-            echo "::error::Namespace was not created or its ID could not be read."
-            exit 1
-          fi
+            const keyUrl = `${base}/${namespaceId}/values/permission-check`;
+            console.log("Writing temporary test value...");
+            await request(keyUrl, { method: "PUT", headers: { "Content-Type": "text/plain" }, body: "temporary-write-read-delete-test" });
+            console.log("KV_WRITE_OK");
 
-          cleanup() {
-            echo "Cleaning up the temporary test namespace..."
-            npx --yes wrangler@4.176.0 kv namespace delete --namespace-id "$NAMESPACE_ID" || {
-              echo "::warning::Automatic cleanup failed. Temporary namespace ID: $NAMESPACE_ID"
-              return 1
+            console.log("Reading temporary test value...");
+            const read = await fetch(keyUrl, { headers: { Authorization: headers.Authorization } });
+            const value = await read.text();
+            if (!read.ok || value !== "temporary-write-read-delete-test") throw new Error("KV read-back failed or value did not match.");
+            console.log("KV_READ_OK");
+          } catch (error) {
+            primaryError = error;
+          } finally {
+            if (namespaceId) {
+              try {
+                console.log("Deleting temporary test namespace...");
+                await request(`${base}/${namespaceId}`, { method: "DELETE" });
+                console.log("KV_NAMESPACE_DELETE_OK");
+              } catch (error) {
+                console.error("CRITICAL: Temporary namespace cleanup failed. Namespace ID:", namespaceId, error.message);
+                primaryError ||= error;
+              }
             }
           }
-          trap cleanup EXIT
-
-          echo "Writing a temporary test value..."
-          npx --yes wrangler@4.176.0 kv key put "$TEST_KEY" "$TEST_VALUE" --namespace-id "$NAMESPACE_ID"
-
-          echo "Reading back the temporary test value..."
-          READ_VALUE="$(npx --yes wrangler@4.176.0 kv key get "$TEST_KEY" --namespace-id "$NAMESPACE_ID")"
-          if [[ "$READ_VALUE" != "$TEST_VALUE" ]]; then
-            echo "::error::KV read-back did not match the test value."
-            exit 1
-          fi
-          echo "KV_WRITE_AND_READ_OK"
-
-          echo "Removing the temporary namespace (including its test key)..."
-          cleanup
-          trap - EXIT
-          echo "KV_CREATE_WRITE_READ_DELETE_OK"
+          if (primaryError) {
+            console.error(primaryError.message);
+            process.exitCode = 1;
+          } else {
+            console.log("KV_CREATE_WRITE_READ_DELETE_OK");
+          }
+          NODE
