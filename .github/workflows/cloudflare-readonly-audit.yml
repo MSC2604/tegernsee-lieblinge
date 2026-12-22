@@ -56,10 +56,23 @@ jobs:
           check_worker "unterkuenfte-am-tegernsee-api"
           check_worker "unterkuenfte-admin-test-api"
 
-          echo "=== READ-ONLY: D1 databases ==="
-          if npx --yes wrangler@4.176.0 d1 list; then
-            echo "D1_READ_OK"
+          echo "=== READ-ONLY: Direct Cloudflare D1 API diagnostic ==="
+          api_result="$(curl --silent --show-error --get \
+            --write-out '\nHTTP_STATUS=%{http_code}' \
+            --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+            --header "Content-Type: application/json" \
+            "https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/d1/database" || true)"
+          printf '%s\n' "$api_result"
+          if grep -q 'HTTP_STATUS=200' <<< "$api_result"; then
+            echo "D1_DIRECT_API_READ_OK"
           else
-            echo "D1_READ_DENIED_OR_UNAVAILABLE"
-            echo "::warning::D1 listing is not permitted with the current token."
+            echo "D1_DIRECT_API_READ_FAILED"
+          fi
+
+          echo "=== READ-ONLY: Wrangler D1 databases ==="
+          if npx --yes wrangler@4.176.0 d1 list; then
+            echo "D1_WRANGLER_READ_OK"
+          else
+            echo "D1_WRANGLER_READ_FAILED"
+            echo "::warning::Wrangler D1 listing failed; compare the direct API diagnostic above."
           fi
