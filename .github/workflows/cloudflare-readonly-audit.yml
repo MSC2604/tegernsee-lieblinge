@@ -18,14 +18,14 @@ concurrency:
 jobs:
   verify-access:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version: "24"
 
-      - name: Verify Cloudflare authentication and read permissions
+      - name: Verify Cloudflare authentication and read-only access
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -38,23 +38,28 @@ jobs:
             exit 1
           fi
 
-          npx --yes wrangler@4.176.0 whoami
-          auth_status=$?
-          if [[ $auth_status -ne 0 ]]; then
-            echo "::error::Cloudflare authentication failed."
-            exit $auth_status
-          fi
+          npx --yes wrangler@4.176.0 whoami || exit $?
 
-          echo "=== READ-ONLY: Restaurant Worker deployments ==="
-          npx --yes wrangler@4.176.0 deployments list --name tegernsee-restaurants-api
-          worker_status=$?
-          echo "WORKER_READ_STATUS=$worker_status"
+          check_worker() {
+            local name="$1"
+            echo "=== READ-ONLY: Worker deployments: $name ==="
+            if npx --yes wrangler@4.176.0 deployments list --name "$name"; then
+              echo "WORKER_READ_OK=$name"
+            else
+              echo "WORKER_READ_DENIED_OR_UNAVAILABLE=$name"
+            fi
+          }
 
-          echo "=== READ-ONLY: D1 databases visible to this token ==="
-          npx --yes wrangler@4.176.0 d1 list
-          d1_status=$?
-          echo "D1_READ_STATUS=$d1_status"
+          check_worker "tegernsee-restaurants-api"
+          check_worker "mein-fliesen-lager"
+          check_worker "gabis-back-stube-api"
+          check_worker "unterkuenfte-am-tegernsee-api"
+          check_worker "unterkuenfte-admin-test-api"
 
-          if [[ $worker_status -ne 0 || $d1_status -ne 0 ]]; then
-            echo "::warning::Authentication works, but one or more read permissions are missing or the command was unavailable."
+          echo "=== READ-ONLY: D1 databases ==="
+          if npx --yes wrangler@4.176.0 d1 list; then
+            echo "D1_READ_OK"
+          else
+            echo "D1_READ_DENIED_OR_UNAVAILABLE"
+            echo "::warning::D1 listing is not permitted with the current token."
           fi
