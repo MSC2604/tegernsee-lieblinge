@@ -2,7 +2,7 @@
 // Only hashes are stored; restaurant records and document files are never modified.
 const MAX_BYTES = 7 * 1024 * 1024;
 const TIMEOUT_MS = 15000; // Allow slower official menu hosts a little more time.
-const MAX_ATTEMPTS = 2;
+const MAX_ATTEMPTS = 3;
 
 function safeUrl(raw) {
   let url;
@@ -25,12 +25,12 @@ function retryDelay(response, attempt) {
     const seconds = Number(header);
     if (Number.isFinite(seconds) && seconds >= 0) {
       const delay = seconds * 1000;
-      return delay > 15000 ? null : delay;
+      return delay > 30000 ? null : delay;
     }
     const until = Date.parse(header) - Date.now();
-    if (Number.isFinite(until) && until > 0) return until > 15000 ? null : until;
+    if (Number.isFinite(until) && until > 0) return until > 30000 ? null : until;
   }
-  return attempt * 3000;
+  return attempt * 5000;
 }
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -80,8 +80,8 @@ export async function fetchRestaurantCardHash(rawUrl, fetchImpl = fetch) {
             return {
               status: "unreachable",
               detail: response.status === 429
-                ? "HTTP 429 nach zwei Abrufversuchen (Rate-Limit)."
-                : "HTTP " + response.status + " nach zwei Abrufversuchen."
+                ? "HTTP 429 nach drei Abrufversuchen (Rate-Limit)."
+                : "HTTP " + response.status + " nach drei Abrufversuchen."
             };
           }
           if (!response.ok) {
@@ -125,7 +125,7 @@ export async function fetchRestaurantCardHash(rawUrl, fetchImpl = fetch) {
     }
   }
   if (lastError?.name === "AbortError" || /timed? ?out|timeout/i.test(String(lastError?.message || lastError))) {
-    throw new Error("Zeitüberschreitung nach zwei Abrufversuchen.");
+    throw new Error("Zeitüberschreitung nach drei Abrufversuchen.");
   }
-  throw lastError || new Error("Quelle konnte nach zwei Abrufversuchen nicht geprüft werden.");
+  throw lastError || new Error("Quelle konnte nach drei Abrufversuchen nicht geprüft werden.");
 }
