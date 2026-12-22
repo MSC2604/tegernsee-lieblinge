@@ -10,7 +10,7 @@ test("retries HTTP 429 once and then hashes the menu", async () => {
     calls++;
     if (calls === 1) return new Response("rate limited", { status: 429, headers: { "Retry-After": "0" } });
     return new Response(pdf, { status: 200, headers: { "Content-Type": "application/pdf" } });
-  });
+  }, async () => {});
   assert.equal(calls, 2);
   assert.equal(result.status, "ok");
   assert.match(result.hash, /^[a-f0-9]{64}$/);
@@ -22,10 +22,22 @@ test("retries two consecutive HTTP 429 responses and succeeds on the third attem
     calls++;
     if (calls < 3) return new Response("rate limited", { status: 429, headers: { "Retry-After": "0" } });
     return new Response(pdf, { status: 200, headers: { "Content-Type": "application/pdf" } });
-  });
+  }, async () => {});
   assert.equal(calls, 3);
   assert.equal(result.status, "ok");
   assert.match(result.hash, /^[a-f0-9]{64}$/);
+});
+
+test("enforces minimum backoff when Retry-After is zero", async () => {
+  const delays = [];
+  let calls = 0;
+  const result = await fetchRestaurantCardHash("https://menu.example/minimum-backoff.pdf", async () => {
+    calls++;
+    if (calls < 3) return new Response("rate limited", { status: 429, headers: { "Retry-After": "0" } });
+    return new Response(pdf, { status: 200, headers: { "Content-Type": "application/pdf" } });
+  }, async delay => { delays.push(delay); });
+  assert.equal(result.status, "ok");
+  assert.deepEqual(delays, [5000, 10000]);
 });
 
 test("keeps PDFs above 1 MB eligible for content comparison", async () => {
@@ -60,7 +72,7 @@ test("records persistent HTTP 429 after three attempts without inventing a hash"
   const result = await fetchRestaurantCardHash("https://menu.example/blocked.pdf", async () => {
     calls++;
     return new Response("rate limited", { status: 429, headers: { "Retry-After": "0" } });
-  });
+  }, async () => {});
   assert.equal(calls, 3);
   assert.equal(result.status, "unreachable");
   assert.match(result.detail, /HTTP 429 nach drei Abrufversuchen/);
@@ -72,7 +84,7 @@ test("defers a long Retry-After instead of retrying before the server allows it"
   const result = await fetchRestaurantCardHash("https://menu.example/deferred.pdf", async () => {
     calls++;
     return new Response("rate limited", { status: 429, headers: { "Retry-After": "120" } });
-  });
+  }, async () => {});
   assert.equal(calls, 1);
   assert.equal(result.status, "unreachable");
   assert.match(result.detail, /Retry-After; erneuter Versuch beim nächsten Prüflauf/);
