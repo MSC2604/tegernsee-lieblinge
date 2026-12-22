@@ -36,7 +36,7 @@ jobs:
             const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
             const body = await response.json().catch(() => ({}));
             if (!response.ok || body.success === false) {
-              throw new Error(`Cloudflare API ${response.status}: ${JSON.stringify(body.errors || body)`);
+              throw new Error(`Cloudflare API ${response.status}: ${JSON.stringify(body.errors || body)}`);
             }
             return body;
           }
