@@ -193,8 +193,8 @@ assert.equal(findRestaurantChanges(
 ).length, 0);
 
 assert.equal(findRestaurantChanges(
-  { dokumente: "Speisekarte: https://example.de/menu.pdf?b=2&a=1\nGetränke: https://example.de/drinks.pdf" },
-  { dokumente: "Getränke: https://example.de/drinks.pdf\nSpeisekarte: https://example.de/menu.pdf?a=1&b=2" }
+  { dokumente: "Speisekarte: https://example.de/book/menu?b=2&a=1\nGetränke: https://example.de/drinks.pdf" },
+  { dokumente: "Getränke: https://example.de/drinks.pdf\nSpeisekarte: https://example.de/book/menu?a=1&b=2" }
 ).length, 0);
 
 // Presentation-label changes alone are not restaurant-data changes.
@@ -205,8 +205,8 @@ assert.equal(findRestaurantChanges(
 
 // URL paths may be case-sensitive; normalization must not hide a destination change.
 assert.equal(findRestaurantChanges(
-  { externe_links: "Speisekarte: https://example.de/Menu.pdf" },
-  { externe_links: "Speisekarte: https://example.de/menu.pdf" }
+  { externe_links: "Speisekarte: https://example.de/book/Menu" },
+  { externe_links: "Speisekarte: https://example.de/book/menu" }
 ).length, 1);
 
 // Multiple contact destinations in one extracted line are compared as a set.
