@@ -229,7 +229,7 @@ function isBookingDestination(raw) {
     const url = new URL(raw);
     return ["http:", "https:"].includes(url.protocol) &&
       !/\.(?:pdf|jpg|jpeg|png|webp)(?:$|\?)/i.test(url.pathname + url.search) &&
-      /reserv|booking|opentable|quandoo|tablecheck|sevenrooms/i.test(url.hostname + url.pathname);
+      /reserv|book(?:ing)?|opentable|quandoo|tablecheck|sevenrooms/i.test(url.hostname + url.pathname);
   } catch { return false; }
 }
 export function extractRelevantExternalLinks(html, baseUrl, limit = 30) {
