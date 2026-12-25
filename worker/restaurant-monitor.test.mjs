@@ -28,5 +28,5 @@ assert.deepEqual(
 
 assert.deepEqual(extractOfficialPageLinks('<a href="/kontakt">Kontakt</a><a href="https://other.example">Extern</a><a href="/karte.pdf">PDF</a>', 'https://restaurant.example/'), ['https://restaurant.example/kontakt']);
 assert.deepEqual(extractOfficialDocumentLinks('<a href="/speisekarte.pdf">Speisekarte</a><a href="https://other.example/karte.pdf">Extern</a>', 'https://restaurant.example/'), ['Speisekarte: https://restaurant.example/speisekarte.pdf']);
-assert.deepEqual(extractRelevantExternalLinks('<a href="https://booking.example/table">Tisch reservieren</a><a href="mailto:info@example.de">E-Mail</a><a href="/kontakt">Kontakt</a>', 'https://restaurant.example/'), ['E-Mail: mailto:info@example.de', 'Tisch reservieren: https://booking.example/table']);
+assert.deepEqual(extractRelevantExternalLinks('<a href="https://booking.example/table">Tisch reservieren</a><a href="mailto:info@example.de">E-Mail</a><a href="/kontakt">Kontakt</a>', 'https://restaurant.example/'), ['https://booking.example/table']);
 console.log('Restaurant-Monitor: alle Tests erfolgreich.');
