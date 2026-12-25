@@ -367,6 +367,10 @@ assert.equal(contactNormalization.length, 0);
 assert.equal(findRestaurantChanges(
   { externe_links: "E-Mail: mailto:info@firstalm.de" },
   { externe_links: "E-Mail: mailto:reservierung@firstalm.de" }
+).length, 0);
+assert.equal(findRestaurantChanges(
+  { externe_links: "https://booking.example/old" },
+  { externe_links: "https://booking.example/new" }
 ).length, 1);
 
 // A legacy .html menu endpoint that actually serves a PDF is not a crawl error.
