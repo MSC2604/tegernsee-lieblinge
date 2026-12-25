@@ -138,10 +138,10 @@ function normalize(field, value) {
   }
   if (field === 'externe_links') {
     // Apply the same filter to historical baselines (including labeled links).
-    return [...new Set([...decoded.matchAll(/https?:\\/\\/[^\\s<>"']+/gi)]
+    return [...new Set([...decoded.matchAll(/https?:\/\/[^\s<>"']+/gi)]
       .map(m => m[0].replace(/[),;]+$/, ''))
       .filter(isBookingDestination)
-      .map(normalizeLinkEntry))].sort().join('\\n');
+      .map(normalizeLinkEntry))].sort().join('\n');
   }
   if (field === 'dokumente') {
     return [...new Set(decoded.split(/\r?\n/).map(normalizeLinkEntry).filter(Boolean))]
@@ -228,7 +228,7 @@ function isBookingDestination(raw) {
   try {
     const url = new URL(raw);
     return ["http:", "https:"].includes(url.protocol) &&
-      !/\\.(?:pdf|jpg|jpeg|png|webp)(?:$|\\?)/i.test(url.pathname + url.search) &&
+      !/\.(?:pdf|jpg|jpeg|png|webp)(?:$|\?)/i.test(url.pathname + url.search) &&
       /reserv|booking|opentable|quandoo|tablecheck|sevenrooms/i.test(url.hostname + url.pathname);
   } catch { return false; }
 }
@@ -237,7 +237,7 @@ export function extractRelevantExternalLinks(html, baseUrl, limit = 30) {
   try { base = new URL(baseUrl); } catch { return []; }
   if (!["http:", "https:"].includes(base.protocol)) return [];
   const found = new Set();
-  const matches = String(html || '').matchAll(/<a\\b[^>]*href\\s*=\\s*["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
+  const matches = String(html || '').matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
   for (const match of matches) {
     try {
       const url = new URL(decodeHtmlEntities(match[1].trim()), base.href);
