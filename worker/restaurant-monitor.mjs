@@ -136,7 +136,14 @@ function normalize(field, value) {
       return url.href.toLocaleLowerCase('de').replace(/\/$/, '');
     } catch { return text.replace(/\/$/, ''); }
   }
-  if (field === 'dokumente' || field === 'externe_links') {
+  if (field === 'externe_links') {
+    // Apply the same filter to historical baselines (including labeled links).
+    return [...new Set([...decoded.matchAll(/https?:\\/\\/[^\\s<>"']+/gi)]
+      .map(m => m[0].replace(/[),;]+$/, ''))
+      .filter(isBookingDestination)
+      .map(normalizeLinkEntry))].sort().join('\\n');
+  }
+  if (field === 'dokumente') {
     return [...new Set(decoded.split(/\r?\n/).map(normalizeLinkEntry).filter(Boolean))]
       .sort((a, b) => a.localeCompare(b, 'de')).join('\n');
   }
@@ -215,30 +222,32 @@ export function extractOfficialDocumentLinks(html, baseUrl, limit = 20) {
   return found.sort((a, b) => a.localeCompare(b));
 }
 
+// Only booking destinations belong in this aggregate. Contact facts are
+// monitored separately; shared footers contain group-wide contacts and PDFs.
+function isBookingDestination(raw) {
+  try {
+    const url = new URL(raw);
+    return ["http:", "https:"].includes(url.protocol) &&
+      !/\\.(?:pdf|jpg|jpeg|png|webp)(?:$|\\?)/i.test(url.pathname + url.search) &&
+      /reserv|booking|opentable|quandoo|tablecheck|sevenrooms/i.test(url.hostname + url.pathname);
+  } catch { return false; }
+}
 export function extractRelevantExternalLinks(html, baseUrl, limit = 30) {
   let base;
   try { base = new URL(baseUrl); } catch { return []; }
   if (!["http:", "https:"].includes(base.protocol)) return [];
-  const found = [];
-  const seen = new Set();
-  const relevant = /(reserv|tisch|booking|speisekarte|getränkekarte|getraenkekarte|menü|menu|karte|kontakt|telefon|tel\b|route|anfahrt|pdf|mail)/i;
-  const matches = String(html || "").matchAll(/<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi);
+  const found = new Set();
+  const matches = String(html || '').matchAll(/<a\\b[^>]*href\\s*=\\s*["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/a>/gi);
   for (const match of matches) {
     try {
-      const raw = decodeHtmlEntities(match[1].trim());
-      const url = new URL(raw, base.href);
-      const isContact = ["mailto:", "tel:"].includes(url.protocol);
-      if (!isContact && (!["http:", "https:"].includes(url.protocol) || url.origin === base.origin)) continue;
-      const label = decodeHtmlEntities(match[2].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
-      if (!relevant.test(label + " " + url.href)) continue;
-      const value = (label ? label + ": " : "") + url.href;
-      if (seen.has(value)) continue;
-      seen.add(value);
-      found.push(value);
-      if (found.length >= Math.max(1, Math.min(50, limit))) break;
+      const url = new URL(decodeHtmlEntities(match[1].trim()), base.href);
+      if (url.origin === base.origin || !isBookingDestination(url.href)) continue;
+      url.hash = "";
+      found.add(url.href);
+      if (found.size >= Math.max(1, Math.min(50, limit))) break;
     } catch { /* ungültige Links überspringen */ }
   }
-  return found.sort((a, b) => a.localeCompare(b));
+  return [...found].sort();
 }
 
 export async function fingerprintPage(html, extractedData = null) {
