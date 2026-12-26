@@ -135,8 +135,8 @@ assert.ok(![...dbState.proposals.values()].some(row => row[1] === "website_text"
 
 homeHtml = '<html><body><h1>Gasthof am See</h1><a href="/kontakt">Kontakt</a><a href="/speisekarte-neu.pdf">Speisekarte</a><a href="https://fremd.example/">Extern</a></body></html>';
 const pdfLinkChange = await runRestaurantWebsiteMonitor({ db: dbState.db, restaurants, fetchImpl });
-assert.ok(pdfLinkChange.proposals >= 1);
-assert.ok([...dbState.proposals.values()].some(row => row[1] === "dokumente" && row[3].includes("speisekarte-neu.pdf")));
+assert.equal(pdfLinkChange.proposals, 0);
+assert.ok(![...dbState.proposals.values()].some(row => row[1] === "dokumente"));
 
 const unreachable = await runRestaurantWebsiteMonitor({
   db: dbState.db, restaurants,
