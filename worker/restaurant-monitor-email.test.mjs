@@ -14,6 +14,11 @@ let proposalRows = [
     { value: "https://restaurant.example/" }, { value: "2026-11-11T05:01:00Z" }
   ],
   [
+    { value: "15" }, { value: "Speisekarten-Altvorschlag" }, { value: "dokumente" },
+    { value: "https://restaurant.example/alte-karte.pdf" }, { value: "https://restaurant.example/neue-karte.pdf" },
+    { value: "https://restaurant.example/" }, { value: "2026-11-11T05:03:00Z" }
+  ],
+  [
     { value: "14" }, { value: "Bräustüberl Tegernsee" }, { value: "website_text" },
     { value: "Shopify inventory_management qty 92 diff_day_create 23.13" },
     { value: "Shopify inventory_management qty 92 diff_day_create 23.19" },
@@ -60,7 +65,7 @@ const db = async (sql, args = [], wantRows = false) => {
   }
   if (sql.startsWith("SELECT p.id")) {
     assert.match(sql, /p\.field_name IN/);
-    const allowed = new Set(["telefon","email","website","adresse","oeffnungszeiten","ruhetag","betriebsferien","dokumente","externe_links"]);
+    const allowed = new Set(["telefon","email","website","adresse","oeffnungszeiten","ruhetag","betriebsferien","externe_links"]);
     return { results: [{ response: { result: { rows: proposalRows.filter(row => allowed.has(row[2]?.value)) } } }] };
   }
   if (sql.startsWith("SELECT c.restaurant_id")) return { results: [{ response: { result: { rows: cardRows } } }] };
