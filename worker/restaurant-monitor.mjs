@@ -165,7 +165,8 @@ export function findRestaurantChanges(current, found) {
     const preserveLines = field === 'dokumente' || field === 'externe_links';
     const oldValue = preserveLines ? String(current?.[field] ?? '').trim() : clean(current?.[field]);
     const nextValue = preserveLines ? String(found?.[field] ?? '').trim() : clean(found?.[field]);
-    if (!nextValue) continue;
+    // A newly discovered value is not a change to an established baseline.
+    if (!oldValue || !nextValue) continue;
     if (normalize(field, oldValue) === normalize(field, nextValue)) continue;
     changes.push({ field, oldValue, newValue: nextValue });
   }
