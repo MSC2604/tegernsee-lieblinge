@@ -18,6 +18,8 @@ assert.deepEqual(findRestaurantChanges({ telefon: '08022 12345' }, {}), []);
 assert.deepEqual(findRestaurantChanges({ telefon: '08022 12345' }, { unterseiten: 'https://shop.example/' }), []);
 assert.deepEqual(findRestaurantChanges({ email: 'info@example.de' }, { email: '' }), []);
 assert.deepEqual(findRestaurantChanges({ telefon: '08022 12345' }, { telefon: '08022 54321' }), [{ field: 'telefon', oldValue: '08022 12345', newValue: '08022 54321' }]);
+assert.deepEqual(findRestaurantChanges({ telefon: '' }, { telefon: '08022 12345' }), [], 'A newly discovered value without a previous baseline is not a change proposal');
+assert.deepEqual(findRestaurantChanges({ website: 'https://restaurant.example/Home' }, { website: 'https://restaurant.example/home' }), [{ field: 'website', oldValue: 'https://restaurant.example/Home', newValue: 'https://restaurant.example/home' }], 'Website paths may be case-sensitive');
 assert.deepEqual(extractRestaurantData('<p>shop info@example-shop.de</p>'), {});
 assert.equal(extractRestaurantData('<p>E-Mail: info@example.de</p>').email, 'info@example.de');
 
