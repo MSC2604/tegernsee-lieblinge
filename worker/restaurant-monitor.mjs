@@ -75,7 +75,7 @@ export function extractRestaurantData(html) {
 const MONITORED_FIELDS = new Set([
   'telefon', 'email', 'website', 'adresse',
   'oeffnungszeiten', 'ruhetag', 'betriebsferien',
-  'dokumente', 'externe_links'
+  'externe_links'
 ]);
 function normalizeLinkEntry(entry) {
   const value = decodeHtmlEntities(entry).replace(/[\s\u00a0]+/g, ' ').trim();
@@ -228,6 +228,7 @@ function isBookingDestination(raw) {
   try {
     const url = new URL(raw);
     return ["http:", "https:"].includes(url.protocol) &&
+      !/(^|\.)((facebook|instagram|google)\.com|fb\.com)$/i.test(url.hostname) &&
       !/\.(?:pdf|jpg|jpeg|png|webp)(?:$|\?)/i.test(url.pathname + url.search) &&
       /reserv|book(?:ing)?|opentable|quandoo|tablecheck|sevenrooms/i.test(url.hostname + url.pathname);
   } catch { return false; }
