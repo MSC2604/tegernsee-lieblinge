@@ -8736,7 +8736,7 @@ function websiteComparable(field,value){
     if(urls.length)return [...new Set(urls)].sort().join("|");
   }
   if(field==="website"){
-    try{const u=new URL(decoded);u.hash="";return u.href.replace(/\/$/,"").toLowerCase()}catch(_){}
+    try{const u=new URL(decoded);u.hash="";return u.href.replace(/\/$/,"")}catch(_){}
   }
   return decoded.toLowerCase().replace(/[\u2010-\u2015\u2212]/g,"-").replace(/\s+/g," ");
 }
