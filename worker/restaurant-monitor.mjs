@@ -133,7 +133,7 @@ function normalize(field, value) {
       url.hash = '';
       if ((url.protocol === 'https:' && url.port === '443') ||
           (url.protocol === 'http:' && url.port === '80')) url.port = '';
-      return url.href.toLocaleLowerCase('de').replace(/\/$/, '');
+      return url.href.replace(/\/$/, '');
     } catch { return text.replace(/\/$/, ''); }
   }
   if (field === 'externe_links') {
