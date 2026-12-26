@@ -2696,14 +2696,9 @@ console.log("Tavily usage account:", {
             ORDER BY p.detected_at DESC, p.id DESC
             LIMIT 250`, [], true);
           const rows = result?.results?.[0]?.response?.result?.rows || [];
-          const cardResult = await turso(`SELECT c.restaurant_id, r.name, c.kind, c.url,
-            c.checked_at, c.changed_at
-            FROM restaurant_card_checks c
-            LEFT JOIN restaurants r ON CAST(r.id AS TEXT) = c.restaurant_id
-            WHERE c.status = 'changed'
-            ORDER BY c.changed_at DESC, r.name, c.kind
-            LIMIT 100`, [], true);
-          const cardRows = cardResult?.results?.[0]?.response?.result?.rows || [];
+          // Karteninhalte ändern sich häufig automatisch hinter derselben URL.
+          // Diese Änderungen gehören nicht in die Restaurant-Änderungsliste.
+          // Die separate Erreichbarkeitsprüfung und ihre Fehlerberichte bleiben aktiv.
           return json({
             success: true,
             items: rows.map(row => ({
@@ -2711,11 +2706,7 @@ console.log("Tavily usage account:", {
               field: rowValue(row[3]), oldValue: rowValue(row[4]), newValue: rowValue(row[5]),
               sourceUrl: rowValue(row[6]), detectedAt: rowValue(row[7]), status: rowValue(row[8])
             })),
-            cardChanges: cardRows.map(row => ({
-              restaurantId: rowValue(row[0]), restaurantName: rowValue(row[1]),
-              kind: rowValue(row[2]), sourceUrl: rowValue(row[3]),
-              checkedAt: rowValue(row[4]), changedAt: rowValue(row[5])
-            }))
+            cardChanges: []
           });
         }
 
