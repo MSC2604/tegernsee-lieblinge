@@ -37,7 +37,7 @@ export async function sendRestaurantWebsiteDigest({
     };
   }
   const proposalResult = await db(
-    "SELECT p.id, r.name, p.field_name, p.old_value, p.new_value, p.source_url, p.detected_at FROM restaurant_change_proposals p LEFT JOIN restaurants r ON CAST(r.id AS TEXT)=p.restaurant_id WHERE p.status='pending' AND p.notified_at='' AND p.field_name IN ('telefon','email','website','adresse','oeffnungszeiten','ruhetag','betriebsferien','dokumente','externe_links') ORDER BY p.detected_at DESC, p.id DESC LIMIT 100",
+    "SELECT p.id, r.name, p.field_name, p.old_value, p.new_value, p.source_url, p.detected_at FROM restaurant_change_proposals p LEFT JOIN restaurants r ON CAST(r.id AS TEXT)=p.restaurant_id WHERE p.status='pending' AND p.notified_at='' AND p.field_name IN ('telefon','email','website','adresse','oeffnungszeiten','ruhetag','betriebsferien','externe_links') ORDER BY p.detected_at DESC, p.id DESC LIMIT 100",
     [], true
   );
   const proposals = (proposalResult?.results?.[0]?.response?.result?.rows || []).map(row => ({
